@@ -1,0 +1,3 @@
+# The function checks the caller itself, and answers only to people with a sign-in or an invitation.
+[functions.family]
+verify_jwt = false

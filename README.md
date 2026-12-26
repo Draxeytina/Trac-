@@ -1,0 +1,30 @@
+# Family spending
+
+A small money app for one person or a family. It installs on a phone from the browser, opens without a connection, splits income into banks by percentage, tracks bills, debts, pledges and goals, reads receipts on the phone, and keeps the receipt and guarantee of things you buy.
+
+The app is plain HTML, CSS and JavaScript with no build step. Records are kept in [Supabase](https://supabase.com). This repository holds only the app: no records, no names and no private keys.
+
+## Set it up
+
+1. **Make a Supabase project** (the free plan is enough).
+2. **Make the database.** Open the SQL editor, paste all of `supabase/setup.sql` and run it. It shows a piece of text that starts with `#join=`. Keep it for step 6.
+3. **Add the function.** Deploy `supabase/functions/family` as an Edge Function named `family`, with “Verify JWT” turned off. The function checks who is calling by itself.
+4. **Turn off sign-ups.** Under Authentication, Sign In / Providers, turn off “Allow new users to sign up”. People join by invitation only.
+5. **Connect the app.** Put the project URL and the publishable key into `config.js`, run `node tools/stamp.mjs`, and turn on GitHub Pages for the main branch.
+6. **Open your app's address with the `#join=…` text at the end.** Choose your email and password. Yours is the first home, and it can invite others from Settings, People.
+
+## Who can see what
+
+Every person or family has a home of its own. Rules inside the database check each request, so nobody can read or change another home's records or receipts, even with the publishable key, which is public by design. Never put a secret key in `config.js`.
+
+The person who owns the Supabase project can open the whole database from the Supabase dashboard. Tell the people you invite.
+
+## Good to know
+
+- A free Supabase project pauses after about a week with very little use. Its owner can start it again from the dashboard.
+- The free plan makes no backups. Save a full copy now and then under Settings, Back up. It does not include receipt photos.
+- After changing any file, run `node tools/stamp.mjs` before you push. Without it, phones keep the old version.
+
+## Parts made by others
+
+supabase-js (MIT), Tesseract.js and Tesseract (Apache 2.0), Inter and Inter Tight (SIL Open Font License). The licences are beside the files.
