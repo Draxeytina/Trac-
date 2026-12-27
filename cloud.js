@@ -186,7 +186,7 @@ addEventListener('appinstalled', () => { prompt = null; cloud.oninstall?.() });
 const page = html => { $('nav').hidden = true; $('app').innerHTML = html };
 const says = e => /invalid login/i.test(e?.message) ? 'The email or password is not right.' : e?.status === 429 ? 'Too many tries. Wait a few minutes, then try again.' : 'You could not be signed in. Check your connection and try again.';
 function signIn() {
-  page(`<h1 class="t">Trac€</h1><p>Sign in with the email and password that were set up for you.</p>
+  page(`<div class="brand"><img src="icons/logo.svg" alt="" width="88" height="88"><h1>Trac€</h1></div><p>Sign in with the email and password that were set up for you.</p>
   <form id="si" class="panel stackf"><label>Email<input id="si_e" type="email" autocomplete="username" required></label><label>Password<input id="si_p" type="password" autocomplete="current-password" required></label>
   <p id="si_m" class="err" role="alert" hidden></p><button class="pri">Sign in</button></form>
   <p class="dim" style="margin-top:14px">You stay signed in on this phone. Forgot the password? Someone in your family can send you a link for a new one, from Settings.</p>`);
@@ -199,7 +199,7 @@ function signIn() {
 }
 /* Opening an invitation: choose an email and password, and the sign-in is made. */
 async function welcome(code, inside) {
-  const title = '<h1 class="t">Trac€</h1>', say = (t, b = 'Continue') => { page(`${title}<p>${t}</p><button id="si_a" class="pri">${b}</button>`); return new Promise(f => $('si_a').onclick = () => f(null)) };
+  const title = '<div class="brand"><img src="icons/logo.svg" alt="" width="88" height="88"><h1>Trac€</h1></div>', say = (t, b = 'Continue') => { page(`${title}<p>${t}</p><button id="si_a" class="pri">${b}</button>`); return new Promise(f => $('si_a').onclick = () => f(null)) };
   if (inside) return say('You are already signed in on this phone. To use this invitation, sign out first under Settings, then open the link again.');
   page(`${title}<p class="dim">Opening your invitation…</p>`);
   let look; for (;;) try { look = await family({ op: 'join', code }); break } catch { await say('The invitation can’t be opened. Check your connection.', 'Try again') }
@@ -225,7 +225,7 @@ cloud.password = async p => { const { error } = await sb.auth.updateUser({ passw
 async function findHome(id) { const m = await ask(sb.from('members').select('home,homes(owner)').eq('user_id', id).maybeSingle()); return m && { id: m.home, owner: !!m.homes?.owner } }
 /* Opens with what is on the phone straight away when someone is already signed in, then checks with the database. */
 const ready = (async () => {
-  if (/YOUR-/.test(conf.url + conf.key)) { page('<h1 class="t">Trac€</h1><p>This copy of the app is not connected to a database yet. The steps are in the README file.</p>'); return new Promise(() => {}) }
+  if (/YOUR-/.test(conf.url + conf.key)) { page('<div class="brand"><img src="icons/logo.svg" alt="" width="88" height="88"><h1>Trac€</h1></div><p>This copy of the app is not connected to a database yet. The steps are in the README file.</p>'); return new Promise(() => {}) }
   let id = localStorage[ME];
   const inv = new URLSearchParams(location.hash.slice(1));
   if (inv.get('join')) { history.replaceState(null, '', location.pathname); const got = await welcome(inv.get('join'), !!id); if (got) { id = got; localStorage[AS] = inv.get('as') || '' } }
@@ -236,7 +236,7 @@ const ready = (async () => {
       const h = await findHome(id).catch(() => false), ok = h === false ? null : !!h;
       if (ok) { localStorage[HOME] = JSON.stringify(h); break }
       if (ok === false) await sb.auth.signOut({ scope: 'local' }).catch(() => {});
-      page(`<h1 class="t">Trac€</h1><p>${ok === false ? 'This sign-in has no records of its own. Open the invitation link you were sent, or ask for a new one.' : 'The records can’t be reached. Check your connection.'}</p><button id="si_a" class="pri">Try again</button>`);
+      page(`<div class="brand"><img src="icons/logo.svg" alt="" width="88" height="88"><h1>Trac€</h1></div><p>${ok === false ? 'This sign-in has no records of its own. Open the invitation link you were sent, or ask for a new one.' : 'The records can’t be reached. Check your connection.'}</p><button id="si_a" class="pri">Try again</button>`);
       await new Promise(f => $('si_a').onclick = f); if (ok === false) id = null;
     }
     localStorage[ME] = id;

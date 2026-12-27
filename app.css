@@ -1,7 +1,9 @@
 @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}
 @font-face{font-family:"Inter Tight";font-weight:600;font-display:swap;src:url(fonts/inter-tight-latin-600-normal.woff2) format('woff2')}
-:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#22272b);--ink:light-dark(#0b0d0f,#f2f4f5);--dim:light-dark(#4b545c,#a5afb8);--line:light-dark(#c3cbd2,#39414a);--soft:light-dark(#8d99a4,#6f7b87);--red:light-dark(#c91d11,#ff6a5e);--btn:light-dark(#0b0d0f,#f2f4f5);--btnink:light-dark(#fff,#0b0d0f)}
+/* Navy and gold come from the logo. Gold is only used behind navy or on navy, because gold text on white can't be read.
+   --mark and --mark2 are the two chart colours: spending and income. */
+:root{color-scheme:light dark;--navy:#00033e;--gold:#ffc400;--bg:light-dark(#eceef7,#00033e);--panel:light-dark(#fff,#0f1450);--ink:light-dark(#00033e,#f4f5ff);--dim:light-dark(#4a4f7c,#b4b9e4);--line:light-dark(#ced2e6,#30367c);--soft:light-dark(#7a80ab,#838ad0);--red:light-dark(#c4160b,#ff8a7d);--btn:light-dark(#00033e,#ffc400);--btnink:light-dark(#fff,#00033e);--mark:light-dark(#3a46c4,#6f7dee);--mark2:light-dark(#c48a00,#bf8f00)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -30,23 +32,23 @@ label.ck{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--in
 .strips{display:grid;gap:2px;border-radius:10px;overflow:hidden}
 .strip{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;text-align:left;border:0;border-radius:0;padding:11px 16px;background:var(--panel)}
 .strip .num{font-size:20px}.strip small{grid-column:1/-1}
-.bar{grid-column:1/-1;height:6px;background:var(--bg);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ink);border-radius:3px}.bar i.r{background:var(--red)}
+.bar{grid-column:1/-1;height:6px;background:var(--bg);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--mark);border-radius:3px}.bar i.r{background:var(--red)}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.three .num{font-size:clamp(18px,5.6vw,26px);display:block}
-.due{background:var(--ink);color:var(--bg);border-radius:10px;padding:16px;margin:16px 0}.due small{color:inherit;opacity:.8}.due .num{font-size:28px}
-.due button{background:var(--bg);color:var(--ink);border:0;font-weight:600}
+.due{background:var(--gold);color:var(--navy);border-radius:10px;padding:16px;margin:16px 0}.due small{color:inherit}.due .num{font-size:28px}
+.due button{background:var(--navy);color:#fff;border:0;font-weight:600}
 nav{position:fixed;inset:auto 0 0 0;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:6px max(8px,calc(50vw - 380px)) calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
 nav button{border:0;background:none;padding:4px 0;font-size:12px;color:var(--dim);min-height:52px;display:grid;justify-items:center;gap:2px}
 nav button[aria-current=page]{color:var(--ink);font-weight:600}
 nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-nav .add{background:var(--btn);color:var(--btnink);border-radius:10px;font-weight:600}
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--bg);border-radius:9px;padding:3px}.seg button{border:0;background:none;min-height:42px}.seg button[aria-pressed=true]{background:var(--panel);font-weight:600}
-main .seg{background:light-dark(#c3cbd2,#2b3137)}
+nav .add{background:var(--gold);color:var(--navy);border-radius:10px;font-weight:600}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--bg);border-radius:9px;padding:3px}.seg button{border:0;background:none;min-height:42px}.seg button[aria-pressed=true]{background:light-dark(#fff,#30367c);font-weight:600}
+main .seg{background:light-dark(#d6daec,#0a0e46)}
 .day{font-size:14px;color:var(--dim);margin:18px 0 6px}
 .chart{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;height:190px}
 .chart button{border:0;background:none;padding:4px 0 0;display:grid;grid-template-rows:minmax(0,1fr) 22px;border-radius:6px;font-size:13px}
 .chart button[aria-pressed=true]{background:var(--bg);font-weight:600}
-.cols{display:flex;gap:2px;align-items:flex-end;justify-content:center;height:100%}.cols i{width:38%;max-width:14px;border-radius:3px 3px 0 0;background:var(--ink)}.cols i.in{background:var(--soft)}
-.key{display:flex;gap:16px;font-size:14px;margin-bottom:8px}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--ink);margin-right:6px;vertical-align:-1px}.key i.in{background:var(--soft)}
+.cols{display:flex;gap:2px;align-items:flex-end;justify-content:center;height:100%}.cols i{width:38%;max-width:14px;border-radius:3px 3px 0 0;background:var(--mark)}.cols i.in{background:var(--mark2)}
+.key{display:flex;gap:16px;font-size:14px;margin-bottom:8px}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--mark);margin-right:6px;vertical-align:-1px}.key i.in{background:var(--mark2)}
 dialog{border:0;padding:0;background:var(--panel);color:var(--ink);width:min(560px,100%);max-width:100%;max-height:94%;border-radius:14px;margin:auto auto 0}
 @media(min-width:620px){dialog{margin:auto}}
 dialog::backdrop{background:#000a}
@@ -64,7 +66,7 @@ dialog::backdrop{background:#000a}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;background:var(--panel);border-radius:10px;padding:8px 6px}.cal small{text-align:center}
 .cal button{border:0;background:none;padding:4px 0;min-height:50px;display:grid;align-content:start;justify-items:center;line-height:1.25;border-radius:7px;font-variant-numeric:tabular-nums}.cal b{font-size:12px;background:var(--bg);border-radius:4px;padding:1px 4px;max-width:100%}
 .cal .now span{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px;font-weight:600}.cal .late b{color:var(--red)}.cal button[aria-pressed=true]{background:var(--btn);color:var(--btnink)}.cal button[aria-pressed=true] b{color:var(--ink)}
-.cmp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;margin-bottom:12px;align-items:baseline}.bar i.in{background:var(--soft)}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;margin-bottom:12px;align-items:baseline}.bar i.in{background:var(--mark2)}
 .seg.five button{font-size:14px}
 .pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pick label,.filebtn{position:relative;display:grid;place-items:center;text-align:center;min-height:46px;border:1px solid var(--soft);border-radius:8px;color:var(--ink);font-size:16px;font-weight:600;padding:8px 10px;cursor:pointer}
 .pick input,.filebtn input{position:absolute;inset:0;opacity:0;width:100%;height:100%;min-height:0;margin:0;padding:0;cursor:pointer}.pick label:focus-within,.filebtn:focus-within{outline:3px solid var(--soft);outline-offset:2px}
@@ -80,3 +82,8 @@ nav button{position:relative}.dot{position:absolute;top:4px;left:calc(50% + 9px)
 .strip.new{box-shadow:inset 4px 0 var(--red)}.strip p{grid-column:1/-1;margin:0;white-space:pre-line}.strip>span:first-child{overflow-wrap:anywhere}
 .talk{border-top:1px solid var(--line);padding-top:14px}.cmt{background:var(--bg);border-radius:4px 10px 10px 10px;padding:8px 12px;margin-right:32px}.cmt.mine{margin:0 0 0 32px;border-radius:10px 4px 10px 10px}.cmt p{margin:0;overflow-wrap:anywhere}.cmt .link{min-height:32px;padding:2px 0;font-size:14px}
 .talk [aria-pressed=true]{font-weight:600;border-color:var(--ink)}.note .link{padding:2px 0;min-height:32px}.ask{margin-bottom:12px;border:2px solid var(--ink)}
+.hero{background:var(--navy) url(icons/trail.svg) right 14px bottom 14px/108px no-repeat;color:#fff;border:1px solid light-dark(#00033e,#30367c);border-radius:14px;padding:12px 16px 20px;--red:#ff8a7d}.hero .dim{color:#c3c7ee;padding-right:112px}.hero .big{padding-bottom:4px}.hero .bell b{color:#00033e}
+/* A long amount needs the whole width, so the trail moves below it. */
+.hero.long .big{font-size:clamp(32px,10.4vw,60px)}.hero.long{background-size:64px;padding-bottom:62px}.hero.long .dim{padding-right:0}
+.brand{background:var(--navy);color:#fff;border:1px solid light-dark(#00033e,#30367c);border-radius:14px;padding:20px;margin-bottom:18px;display:flex;align-items:center;gap:16px}.brand h1{font-size:40px}
+.says h3{display:flex;align-items:center;gap:10px}.says h3::before{content:"";flex:none;width:40px;height:40px;border-radius:10px;background:#00033e url(icons/logo.svg) center/34px no-repeat;border:1px solid light-dark(#00033e,#30367c)}

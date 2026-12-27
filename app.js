@@ -177,7 +177,7 @@ function nav(){$('nav').hidden=false;$('nav').innerHTML=[['home','Home'],['list'
 function render(force){
   if(S.set===false){if(!S.fresh){S.fresh=true;$('nav').hidden=true;$('app').innerHTML=fresh()}return}
   if(!ready()){
-    if(S.err||S.late)$('app').innerHTML=`<h1 class="t">Trac€</h1><p>${esc(S.err||'Your records can’t be reached yet. Check your data connection. This page keeps trying.')}</p>`;
+    if(S.err||S.late)$('app').innerHTML=`<div class="brand"><img src="icons/logo.svg" alt="" width="88" height="88"><h1>Trac€</h1></div><p>${esc(S.err||'Your records can’t be reached yet. Check your data connection. This page keeps trying.')}</p>`;
     return}
   if(S.busy&&!force)return;
   if(S.set.setup){$('nav').hidden=true;if(!force&&S.wz===S.set.setup&&(S.dirty||($('app').contains(document.activeElement)&&/INPUT|SELECT/.test(document.activeElement.tagName))))return;if(S.wz!==S.set.setup)scrollTo(0,0);S.wz=S.set.setup;$('app').innerHTML=voice(wizard());if($('m_how'))monSum();return}
@@ -205,7 +205,7 @@ function home(){
   const w=new Date();w.setDate(w.getDate()-(w.getDay()+6)%7);const ws=iso(w);
   const outs=all().filter(t=>t.kind==='out'),mo=outs.filter(t=>t.date.slice(0,7)===m),bud=S.bud[d.slice(0,4)],bt=bud?Object.values(bud.cats||{}).reduce((a,b)=>a+b,0):0,mm=sum(mo.filter(isExp));
   const inGoals=sum(Object.entries(B).filter(([k])=>k.startsWith('g:')),x=>x[1]),D=debts(),owe=sum(D.filter(x=>x.d.dir==='owe'),x=>x.left),owed=sum(D.filter(x=>x.d.dir==='owed'),x=>x.left);
-  let h=`<div class="row"><p class="dim" style="margin:8px 0 0">All ~our~ money</p>${bell()}</div><h1 class="big ${tot<0?'neg':''}">${esc(money(tot))}</h1>${inGoals||owe?`<p class="dim" style="margin:6px 0 0">${[inGoals&&`${money(inGoals)} of it is set aside for goals`,owe&&`you owe ${money(owe)} to others`].filter(Boolean).map(esc).join(', and ').replace(/^y/,'Y')}.</p>`:''}`;
+  let h=`<section class="hero ${money(tot).length>7?'long':''}"><div class="row"><p style="margin:0">All ~our~ money</p>${bell()}</div><h1 class="big ${tot<0?'neg':''}">${esc(money(tot))}</h1>${inGoals||owe?`<p class="dim" style="margin:6px 0 0">${[inGoals&&`${money(inGoals)} of it is set aside for goals`,owe&&`you owe ${money(owe)} to others`].filter(Boolean).map(esc).join(', and ').replace(/^y/,'Y')}.</p>`:''}</section>`;
   h+=tipCard();
   for(const a of toAnswer())h+=`<div class="due"><div class="row"><span>${esc(person(a.by))} ${esc(askText(a))}</span><button class="fit" data-act="news">Answer</button></div></div>`;
   for(const b of banks().filter(b=>B[b.id]<0))h+=`<div class="due"><div class="row"><div><small>${esc(b.name)} is below zero</small><div class="num">${esc(money(B[b.id]))}</div></div><button class="fit" data-act="cover" data-id="${esc(b.id)}">Fix this</button></div></div>`;
@@ -600,7 +600,7 @@ async function dropCopy(id){
   for(const x of b.rc||[])if(!keep.has(x))await assets?.delete?.(x).catch(()=>{})}
 
 /* ---------- first opening: nothing is saved yet ---------- */
-const fresh=()=>`<h1 class="t">Trac€</h1><p>See what comes in, where it goes and what is left, on your own or with your family.</p><div class="stackf"><button class="pri" data-act="begin">Set it up</button><label class="filebtn">Bring in a full copy<input id="full" type="file" accept=".json,application/json"></label><small>A full copy is a file from this app, saved under Settings.</small>${ERR}</div>`;
+const fresh=()=>`<div class="brand"><img src="icons/logo.svg" alt="" width="88" height="88"><h1>Trac€</h1></div><p>See what comes in, where it goes and what is left, on your own or with your family.</p><div class="stackf"><button class="pri" data-act="begin">Set it up</button><label class="filebtn">Bring in a full copy<input id="full" type="file" accept=".json,application/json"></label><small>A full copy is a file from this app, saved under Settings.</small>${ERR}</div>`;
 const isCopy=l=>Array.isArray(l)&&l.length&&l.every(x=>Array.isArray(x)&&/^(settings\/main|(people|tx|history|budgets|plans|talk|locks|asks|days)\/[\w:.-]+)$/.test(x[0])&&x[1]&&typeof x[1]==='object')&&l.some(x=>x[0]==='settings/main'&&Array.isArray(x[1].banks)&&Array.isArray(x[1].cats))&&l.some(x=>x[0].startsWith('people/'));
 async function readCopy(file){let l;try{l=JSON.parse(await file.text())}catch{}if(!isCopy(l))throw'This is not a full copy from this app.';return l}
 /* People choose who they are again, because sign-ins are different here. Settings go in last, so a half-finished copy never opens. */

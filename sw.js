@@ -1,10 +1,10 @@
 /* Keeps the app itself on the phone, so it opens fast and without a connection. Family records are never kept here.
    VERSION is written by tools/stamp.mjs. Run that after changing any file, or phones keep the old copy. */
-const VERSION = 'f56c6492db';
+const VERSION = '4344d6d1ff';
 const NAME = 'family-app-', SHELL = NAME + VERSION, READER = 'family-reader-7.0.0';
 const FILES = ['./', 'app.css', 'app.js', 'cloud.js', 'scan.js', 'guide.js', 'config.js', 'manifest.webmanifest', 'vendor/supabase.js',
   'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-600-normal.woff2', 'fonts/inter-tight-latin-600-normal.woff2',
-  'icons/icon-192.png', 'icons/badge-96.png'];
+  'icons/icon-192.png', 'icons/logo.svg', 'icons/trail.svg', 'icons/badge-96.png'];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(SHELL);
