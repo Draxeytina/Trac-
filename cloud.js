@@ -2,7 +2,7 @@
    The app in app.js only talks to window.cloud, so it never needs to know where things are stored. */
 {
 const conf = window.FAMILY, $ = i => document.getElementById(i);
-const WATCHED = ['settings', 'people', 'tx', 'history', 'budgets', 'plans', 'talk', 'locks', 'asks', 'days', 'notices'];
+const WATCHED = ['settings', 'people', 'tx', 'history', 'budgets', 'plans', 'gifts', 'talk', 'locks', 'asks', 'days', 'notices'];
 const PAGE = 500, ME = 'family-me', HOME = 'family-home', AS = 'family-as';
 const sb = window.supabase.createClient(conf.url, conf.key, { auth: { storageKey: 'family-auth', detectSessionInUrl: false } });
 const cloud = window.cloud = { late: false, onlate: null };
@@ -135,6 +135,23 @@ const downloads = {
 async function family(body) { const { data, error } = await sb.functions.invoke('family', { body }); if (error) throw error; return data }
 cloud.invite = async (kind, x = {}) => { const { code } = await family({ op: 'invite', kind, user: x.user }); return location.href.split('#')[0].split('?')[0] + '#join=' + code + (x.as ? '&as=' + encodeURIComponent(x.as) : '') };
 
+/* Proof of a gift to the developer, and the developer's thank-you. The two homes never see each other's records. */
+cloud.support = gift => family({ op: 'support', gift });
+cloud.thank = (id, text, name) => family({ op: 'thank', id, text, name });
+/* Deletes this person's sign-in. The password is asked again, so a phone left open is not enough. */
+cloud.leave = async (password, last) => {
+  const { data: { user } = {} } = await sb.auth.getUser().catch(() => ({}));
+  if (!user) throw 'Your account can’t be reached. Check your connection and try again.';
+  const { error } = await sb.auth.signInWithPassword({ email: user.email, password }).catch(error => ({ error }));
+  if (error) throw /invalid login/i.test(error.message) ? 'The password is not right.' : says(error);
+  let r; try { r = await family({ op: 'leave', last }) } catch { throw 'Your account was not removed. Check your connection and try again.' }
+  if (r.problem) throw r.problem;
+  watchers.clear();
+  const s = await push.sub().catch(() => null); await s?.unsubscribe().catch(() => {});
+  await forget(); await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+  page('<h1 class="t">Your account is removed</h1><p>Thank you for tracing your money with Trac€. You can delete the app from this phone now.</p>');
+};
+
 /* ---------- notifications ---------- */
 const bytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const push = cloud.push = {
@@ -169,7 +186,7 @@ addEventListener('appinstalled', () => { prompt = null; cloud.oninstall?.() });
 const page = html => { $('nav').hidden = true; $('app').innerHTML = html };
 const says = e => /invalid login/i.test(e?.message) ? 'The email or password is not right.' : e?.status === 429 ? 'Too many tries. Wait a few minutes, then try again.' : 'You could not be signed in. Check your connection and try again.';
 function signIn() {
-  page(`<h1 class="t">Family spending</h1><p>Sign in with the email and password that were set up for you.</p>
+  page(`<h1 class="t">Trac€</h1><p>Sign in with the email and password that were set up for you.</p>
   <form id="si" class="panel stackf"><label>Email<input id="si_e" type="email" autocomplete="username" required></label><label>Password<input id="si_p" type="password" autocomplete="current-password" required></label>
   <p id="si_m" class="err" role="alert" hidden></p><button class="pri">Sign in</button></form>
   <p class="dim" style="margin-top:14px">You stay signed in on this phone. Forgot the password? Someone in your family can send you a link for a new one, from Settings.</p>`);
@@ -182,7 +199,7 @@ function signIn() {
 }
 /* Opening an invitation: choose an email and password, and the sign-in is made. */
 async function welcome(code, inside) {
-  const title = '<h1 class="t">Family spending</h1>', say = (t, b = 'Continue') => { page(`${title}<p>${t}</p><button id="si_a" class="pri">${b}</button>`); return new Promise(f => $('si_a').onclick = () => f(null)) };
+  const title = '<h1 class="t">Trac€</h1>', say = (t, b = 'Continue') => { page(`${title}<p>${t}</p><button id="si_a" class="pri">${b}</button>`); return new Promise(f => $('si_a').onclick = () => f(null)) };
   if (inside) return say('You are already signed in on this phone. To use this invitation, sign out first under Settings, then open the link again.');
   page(`${title}<p class="dim">Opening your invitation…</p>`);
   let look; for (;;) try { look = await family({ op: 'join', code }); break } catch { await say('The invitation can’t be opened. Check your connection.', 'Try again') }
@@ -201,14 +218,14 @@ async function welcome(code, inside) {
     } catch { bad('This did not go through. Check your connection and try again.') }
   }));
 }
-async function forget() { out = true; uid = null; clearTimeout(keepT); store.clear(); links.clear(); for (const k of [ME, HOME, AS, 'family-push']) localStorage.removeItem(k); await local.clear() }
+async function forget() { out = true; uid = null; clearTimeout(keepT); store.clear(); links.clear(); for (const k of [ME, HOME, AS, 'family-push', 'family-tips', 'family-tips-off', 'family-copy']) localStorage.removeItem(k); await local.clear() }
 cloud.signOut = async () => { await push.off().catch(() => {}); await forget(); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); location.reload() };
 cloud.password = async p => { const { error } = await sb.auth.updateUser({ password: p }); if (error) throw error.code === 'weak_password' ? 'Choose a longer password.' : error.code === 'same_password' ? 'That is already your password.' : error.code === 'reauthentication_needed' ? 'Sign out, sign in again, then change it.' : 'The password was not changed. Check your connection and try again.' };
 
 async function findHome(id) { const m = await ask(sb.from('members').select('home,homes(owner)').eq('user_id', id).maybeSingle()); return m && { id: m.home, owner: !!m.homes?.owner } }
 /* Opens with what is on the phone straight away when someone is already signed in, then checks with the database. */
 const ready = (async () => {
-  if (/YOUR-/.test(conf.url + conf.key)) { page('<h1 class="t">Family spending</h1><p>This copy of the app is not connected to a database yet. The steps are in the README file.</p>'); return new Promise(() => {}) }
+  if (/YOUR-/.test(conf.url + conf.key)) { page('<h1 class="t">Trac€</h1><p>This copy of the app is not connected to a database yet. The steps are in the README file.</p>'); return new Promise(() => {}) }
   let id = localStorage[ME];
   const inv = new URLSearchParams(location.hash.slice(1));
   if (inv.get('join')) { history.replaceState(null, '', location.pathname); const got = await welcome(inv.get('join'), !!id); if (got) { id = got; localStorage[AS] = inv.get('as') || '' } }
@@ -219,7 +236,7 @@ const ready = (async () => {
       const h = await findHome(id).catch(() => false), ok = h === false ? null : !!h;
       if (ok) { localStorage[HOME] = JSON.stringify(h); break }
       if (ok === false) await sb.auth.signOut({ scope: 'local' }).catch(() => {});
-      page(`<h1 class="t">Family spending</h1><p>${ok === false ? 'This sign-in has no records of its own. Open the invitation link you were sent, or ask for a new one.' : 'The records can’t be reached. Check your connection.'}</p><button id="si_a" class="pri">Try again</button>`);
+      page(`<h1 class="t">Trac€</h1><p>${ok === false ? 'This sign-in has no records of its own. Open the invitation link you were sent, or ask for a new one.' : 'The records can’t be reached. Check your connection.'}</p><button id="si_a" class="pri">Try again</button>`);
       await new Promise(f => $('si_a').onclick = f); if (ok === false) id = null;
     }
     localStorage[ME] = id;

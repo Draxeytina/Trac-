@@ -7,7 +7,7 @@ const MON='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const INCATS=[{id:'work',name:'Work and business'},{id:'side',name:'Side income'},{id:'gift',name:'Gift'},{id:'oneoff',name:'One-off, such as a sale'}];
 const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>iso(new Date());
 const S={set:null,people:null,tx:null,hist:null,bud:null,plans:null,uid:null,tab:'home',late:false,err:'',
-  f:{q:'',who:'',bank:'',cat:'',m:'',miss:false,n:80},y:null,ym:'',yw:'',plan:'look',by:null,per:'y',sp:'',nd:'w1',nx:false,pv:'cal',cm:'',cd:'',ct:'',dirty:false,form:null,imps:[],imp:null,dl:null,ref:null,
+  f:{q:'',who:'',bank:'',cat:'',m:'',miss:false,n:80},y:null,ym:'',yw:'',plan:'look',by:null,per:'y',sp:'',nd:'w1',nx:false,pv:'cal',cm:'',cd:'',ct:'',dirty:false,form:null,imps:[],gifts:[],imp:null,dl:null,ref:null,
   talk:[],locks:[],asks:[],days:[],notices:[]};
 let db=null,assets=null,dl=null,known=null,N=null;
 const put=(k,v)=>{S[k]=v;N=null};
@@ -177,16 +177,17 @@ function nav(){$('nav').hidden=false;$('nav').innerHTML=[['home','Home'],['list'
 function render(force){
   if(S.set===false){if(!S.fresh){S.fresh=true;$('nav').hidden=true;$('app').innerHTML=fresh()}return}
   if(!ready()){
-    if(S.err||S.late)$('app').innerHTML=`<h1 class="t">Family spending</h1><p>${esc(S.err||'Your records can’t be reached yet. Check your data connection. This page keeps trying.')}</p>`;
+    if(S.err||S.late)$('app').innerHTML=`<h1 class="t">Trac€</h1><p>${esc(S.err||'Your records can’t be reached yet. Check your data connection. This page keeps trying.')}</p>`;
     return}
   if(S.busy&&!force)return;
   if(S.set.setup){$('nav').hidden=true;if(!force&&S.wz===S.set.setup&&(S.dirty||($('app').contains(document.activeElement)&&/INPUT|SELECT/.test(document.activeElement.tagName))))return;if(S.wz!==S.set.setup)scrollTo(0,0);S.wz=S.set.setup;$('app').innerHTML=voice(wizard());if($('m_how'))monSum();return}
   nav();
   if(!force&&S.dirty&&(S.tab==='set'||S.tab==='year'))return;
   if(!force&&$('app').contains(document.activeElement)&&/INPUT|SELECT/.test(document.activeElement.tagName))return;
-  $('app').innerHTML=voice((S.late?'<p class="err">No connection. You can look, but new entries can’t be saved until it is back.</p>':'')+({home,list,plans,year,set,news}[S.tab])());
+  $('app').innerHTML=voice((S.late?'<p class="err">No connection. You can look, but new entries can’t be saved until it is back.</p>':'')+({home,list,plans,year,set,news}[S.tab])()+helpLink());
   if(S.tab==='year'&&S.plan==='budget')budSum();
 }
+const helpLink=()=>{const t=S.tab==='set'?S.sp:S.pv==='need'&&S.tab==='plans'?'need':S.tab;return TRACE.TOPIC[t]?`<p style="margin:24px 0 0;text-align:center"><button class="link" data-act="help" data-v="${t}">Questions about this page?</button></p>`:''};
 const chargeText=t=>money(t.fee)+(t.tax?`, of which IMTT is ${money(t.tax)}`:'');
 const TYPE={in:'Income',out:'Spent',move:'Between banks',skip:'Moved, not counted',borrow:'Between banks',repay:'Between banks',goal:'Between banks',debt:'Moved, borrowed or lent',pay:'Moved, debt payment',xfer:'Moved, between places',count:'Moved, money counted'};
 const sign=t=>t.kind==='in'||(t.kind==='debt'&&t.debt.dir==='owe')||(t.kind==='pay'&&t.dir==='owed')?'+':/^(out|debt|pay)$/.test(t.kind)?'-':'';
@@ -205,6 +206,7 @@ function home(){
   const outs=all().filter(t=>t.kind==='out'),mo=outs.filter(t=>t.date.slice(0,7)===m),bud=S.bud[d.slice(0,4)],bt=bud?Object.values(bud.cats||{}).reduce((a,b)=>a+b,0):0,mm=sum(mo.filter(isExp));
   const inGoals=sum(Object.entries(B).filter(([k])=>k.startsWith('g:')),x=>x[1]),D=debts(),owe=sum(D.filter(x=>x.d.dir==='owe'),x=>x.left),owed=sum(D.filter(x=>x.d.dir==='owed'),x=>x.left);
   let h=`<div class="row"><p class="dim" style="margin:8px 0 0">All ~our~ money</p>${bell()}</div><h1 class="big ${tot<0?'neg':''}">${esc(money(tot))}</h1>${inGoals||owe?`<p class="dim" style="margin:6px 0 0">${[inGoals&&`${money(inGoals)} of it is set aside for goals`,owe&&`you owe ${money(owe)} to others`].filter(Boolean).map(esc).join(', and ').replace(/^y/,'Y')}.</p>`:''}`;
+  h+=tipCard();
   for(const a of toAnswer())h+=`<div class="due"><div class="row"><span>${esc(person(a.by))} ${esc(askText(a))}</span><button class="fit" data-act="news">Answer</button></div></div>`;
   for(const b of banks().filter(b=>B[b.id]<0))h+=`<div class="due"><div class="row"><div><small>${esc(b.name)} is below zero</small><div class="num">${esc(money(B[b.id]))}</div></div><button class="fit" data-act="cover" data-id="${esc(b.id)}">Fix this</button></div></div>`;
   for(const b of banks().filter(b=>b.inv)){const o=invoices(b.id).filter(i=>i.paid<i.amt);if(o.length)h+=`<div class="due"><div class="row"><div><small>${esc(b.name)} to pay, ${o.length} open invoice${o.length>1?'s':''}</small><div class="num">${esc(money(sum(o,i=>i.amt-i.paid)))}</div></div><button class="fit" data-act="pay" data-id="${esc(b.id)}">Pay ${esc(b.name.toLowerCase())}</button></div></div>`}
@@ -223,6 +225,16 @@ function home(){
   h+=`<h2>Spending</h2><div class="panel"><div class="three"><div><small>Today</small>${M(sum(outs.filter(t=>t.date===d)))}</div><div><small>This week</small>${M(sum(outs.filter(t=>t.date>=ws&&t.date<=d)))}</div><div><small>${MON[+m.slice(5)-1]}</small>${M(sum(mo))}</div></div>${bt?`<div class="bar" style="margin-top:14px"><i class="${mm>bt?'r':''}" style="width:${Math.min(100,mm/bt*100)}%"></i></div><small>Expenses: ${esc(money(mm))} of the ${esc(money(bt))} budget this month</small>`:''}</div>`;
   const last=all().filter(t=>t.kind!=='skip'&&!t.feeOf).sort((a,b)=>byDate(b,a)).slice(0,5);
   return h+`<h2>Latest</h2><div class="strips">${last.map(entry).join('')}</div>`}
+/* ---------- tips: guide.js writes them, this shows one at a time ---------- */
+const HID='family-tips',NOTIPS='family-tips-off';
+const tipsHid=()=>{try{const o=JSON.parse(localStorage[HID]||'{}'),t=today();return Object.fromEntries(Object.entries(o).filter(x=>x[1]>t))}catch{return{}}};
+const guideKit=()=>({S,today,addDays,step,days,nice,money,sum,group,balances,bank,banks,mainBank,split,plansOf,pledgeList,debts,goalPace,goalGot,all,isExp,cat,catTop,places,needIn,comingIn,everyday,
+  ...(typeof payCost==='function'&&{payCost,PAY,payName})});
+/* A tip must never stop Home from opening. */
+function tipList(){try{const h=tipsHid();return TRACE.tips(guideKit()).filter(t=>!h[t.key]).slice(0,8)}catch(e){console.error(e);return[]}}
+function tipCard(){
+  if(localStorage[NOTIPS])return'';const l=tipList();if(!l.length)return'';const i=(S.ti||0)%l.length,t=l[i];
+  return`<section class="panel says" aria-label="A tip from Trac€"><h3>${esc(t.head)}</h3><p>${esc(t.text)}</p>${t.button?`<button data-act="tipgo" data-id="${esc(t.key)}">${esc(t.button)}</button>`:''}<div class="row"><button class="link" data-act="tipok" data-id="${esc(t.key)}">Got it</button>${l.length>1?`<button class="link fit" data-act="tipnext">Next tip</button>`:''}</div></section>`}
 const loanRow=l=>`<button class="strip" data-act="ev" data-v="loan" data-id="${esc(l.id)}"><span>${esc(bank(l.to).name)} owes ${esc(bank(l.lender).name)}</span>${M(l.left)}<small class="${l.due&&l.due<today()?'err':''}">${esc(l.t.desc)} · ${l.due?esc(when(l.due)):'No date set'}</small></button>`;
 const goalRow=g=>{const p=goalPace(g),got=goalGot(g);return`<button class="strip" data-act="goal" data-id="${esc(g.id)}"><span>${esc(g.name)}</span><span class="num">${esc(money(got))} of ${esc(money(g.amt))}</span>${prog(got,g.amt)}<small class="${p.left&&g.due<today()?'err':''}">${p.left?(p.still?`Put in ${esc(money(p.still))} more this month to be on time`:'On track this month')+' · by '+esc(nice(g.due)):'Reached'}</small></button>`};
 /* Share of money really spent, beside the share each bank gets from the split. */
@@ -351,7 +363,7 @@ function about(on,to=myId()){
 const talkOf=on=>S.talk.filter(c=>c.on===on&&!c.like).sort((a,b)=>a.at<b.at?-1:1),likesOf=on=>S.talk.filter(c=>c.on===on&&c.like);
 const saidN=on=>{const n=talkOf(on).length,l=likesOf(on).length;return(n?` · ${n} comment${n>1?'s':''}`:'')+(l?` · ${l} like${l>1?'s':''}`:'')};
 function ago(at){const m=Math.round((Date.now()-new Date(at))/6e4),d=new Date(at);return m<1?'Just now':m<60?m+(m===1?' minute ago':' minutes ago'):m<720?(h=>h+(h===1?' hour ago':' hours ago'))(Math.round(m/60)):`${iso(d)===today()?'Today':nice(iso(d))} at ${pad(d.getHours())}:${pad(d.getMinutes())}`}
-const said=on=>{const L=likesOf(on),mine=L.some(l=>l.by===myId());return`${talkOf(on).map(c=>`<div class="says${c.by===myId()?' mine':''}"><small>${esc(c.by===myId()?'You':person(c.by))} · ${esc(ago(c.at))}</small><p>${esc(c.text)}</p>${c.by===myId()?`<button class="link" data-act="untalk" data-id="${esc(c.id)}">Delete</button>`:''}</div>`).join('')}<div class="row"><small>${L.length?'Liked by '+esc(L.map(l=>l.by===myId()?'you':person(l.by)).join(' and ')):''}</small><button class="fit" data-act="like" aria-pressed="${mine}">${mine?'Liked':'Like'}</button></div>`};
+const said=on=>{const L=likesOf(on),mine=L.some(l=>l.by===myId());return`${talkOf(on).map(c=>`<div class="cmt${c.by===myId()?' mine':''}"><small>${esc(c.by===myId()?'You':person(c.by))} · ${esc(ago(c.at))}</small><p>${esc(c.text)}</p>${c.by===myId()?`<button class="link" data-act="untalk" data-id="${esc(c.id)}">Delete</button>`:''}</div>`).join('')}<div class="row"><small>${L.length?'Liked by '+esc(L.map(l=>l.by===myId()?'you':person(l.by)).join(' and ')):''}</small><button class="fit" data-act="like" aria-pressed="${mine}">${mine?'Liked':'Like'}</button></div>`};
 /* Added after the window is drawn, so what people typed never goes through the wording of the app. */
 function addTalk(on){if(!many()&&!talkOf(on).length)return;$('dlg').querySelector('.db').insertAdjacentHTML('beforeend',`<section class="talk stackf" data-on="${esc(on)}"><h3>Comments</h3><div class="said stackf">${said(on)}</div><p class="err" hidden></p><div class="row"><input id="tk" maxlength="500" autocomplete="off" placeholder="Write a comment" aria-label="Write a comment"><button class="fit" data-act="talk">Send</button></div></section>`)}
 function reTalk(){for(const e of $('dlg').querySelectorAll('.talk'))e.querySelector('.said').innerHTML=said(e.dataset.on)}
@@ -472,11 +484,26 @@ const SETS=[
   ['kept','Where money is kept',()=>places().map(a=>a.name).join(', ')],
   ['cats','Expense categories',()=>{const n=tops().reduce((a,c)=>a+kids(c.id).length,0);return`${tops().length} categories${n?`, ${n} sub-categor${n>1?'ies':'y'}`:''}`}],
   ['people','People and money sign',()=>S.people.map(p=>p.name).join(' and ')+', '+S.set.currency],
-  ['phone','This phone',()=>cloud.installed()?'Notifications, password, sign out':'Install, notifications, sign out'],
+  ['phone','This phone',()=>cloud.installed()?'Notifications, password, sign out, remove account':'Install, notifications, sign out, remove account'],
   ['import','Bring in past records',()=>S.imps.length?`${S.imps.length} imported ${S.imps.length===1?'file':'files'}`:'Import a CSV file'],
   ['back','Back up',()=>{const d=localStorage['family-copy'];return d?'Last full copy '+nice(d):'No full copy saved from this phone yet'}],
-  ['reset','Reset the app',()=>'Clear the figures, or start from scratch']];
+  ['reset','Reset the app',()=>'Clear the figures, or start from scratch'],
+  ['help','Help and questions',()=>'How things work, currencies, privacy, tips'],
+  ...(FAMILY.support?.number?[['support','Support Trac€',()=>{const n=cloud.owner?giftsIn().filter(g=>!g.thanks).length:0;return n?`${n} waiting for your thanks`:'Say thank you to the developer'}]]:[])];
+/* What people sent the developer. Only the home that runs this copy of the app holds what others sent. */
+const byAt=(a,b)=>a.at<b.at?1:-1,giftsIn=()=>S.gifts.filter(g=>g.home).sort(byAt),giftsOut=()=>S.gifts.filter(g=>g.uid===S.uid).sort(byAt);
+const qaRow=([q,a],open)=>`<details class="qa" ${open===true?'open':''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`;
+function qaList(){const q=low(S.hq);if(!q)return TRACE.HELP.find(h=>h[0]===S.hg)[2].map(qaRow).join('');
+  const w=q.split(/\s+/),l=TRACE.HELP.flatMap(h=>h[2]).filter(x=>{const t=x.join(' ').toLowerCase();return w.every(y=>t.includes(y))});
+  return l.length?l.map(x=>qaRow(x,l.length<4)).join(''):'<p class="dim">No answer has those words. Try one simple word, such as “goal” or “charge”.</p>'}
 const SETV={
+  help:()=>{S.hg??='about';return`<input id="hq" type="search" placeholder="Search for an answer" aria-label="Search for an answer" value="${esc(S.hq||'')}"><label id="hg_l" ${S.hq?'hidden':''}>Topic<select id="hg">${opts(TRACE.HELP.map(h=>[h[0],h[1]]),S.hg)}</select></label><div id="qa" class="panel">${qaList()}</div>
+  <label class="ck"><input type="checkbox" id="htips" ${localStorage[NOTIPS]?'':'checked'}>Show tips on Home on this phone</label>`},
+  support:()=>{const c=FAMILY.support,I=cloud.owner?giftsIn():[],O=giftsOut();return`<div class="panel stackf"><p style="margin:0">Trac€ is free, and one person builds it. If it helped you find even one lost dollar, you can send something back. Any amount keeps it going, and nothing is locked if you don’t.</p>
+    <div><small>${esc(c.ways.join(' or '))}</small><div class="big" style="font-size:36px">${esc(c.number)}</div></div><button data-act="copynum">Copy the number</button><p class="dim" style="margin:0">Send it in your ${esc(c.ways.join(' or '))} app, and check the name before you confirm. Trac€ can’t take the money for you and never asks for your PIN.</p>
+    <button class="pri" data-act="give">I have sent something</button></div>
+    ${I.length?`<h3>What people sent</h3>${I.map(g=>`<div class="panel stackf"><div class="row"><b>${esc(g.name||'Someone')}</b><span class="num fit">${esc(g.cur||'')}${esc((g.amt/100).toFixed(2).replace(/\.00$/,''))}</span></div><small>${esc(nice(iso(new Date(g.at))))} · ${esc(g.way)}. Check that it reached you.</small>${g.note?`<p class="note">${esc(g.note)}</p>`:''}<div class="proof">${(g.rc||[]).map(thumb).join('')}</div>${g.thanks?`<p style="margin:0">You wrote: ${esc(g.thanks)}</p>`:`<label>Your thank-you<input id="ty_${esc(g.id)}" data-ty maxlength="400" placeholder="Thank you, ${esc(g.name||'friend')}!"></label><button class="pri" data-act="thank" data-id="${esc(g.id)}">Send the thank-you</button>`}</div>`).join('')}`:''}
+    ${O.length?`<h3>What you sent</h3><div class="strips">${O.map(g=>`<div class="strip"><span>${esc(nice(iso(new Date(g.at))))}</span><span class="num">${esc(g.cur||'')}${esc((g.amt/100).toFixed(2).replace(/\.00$/,''))}</span><small>${g.thanks?`${esc(g.from||'The developer')}: ${esc(g.thanks)}`:'Delivered. A personal thank-you comes as a notification.'}</small></div>`).join('')}</div>`:''}`},
   split:()=>`<div class="wrap"><button data-act="banked" data-id="">Add a bank</button>${S.set.setup?'':'<button data-act="recon">Reconcile banks</button>'}</div><div class="strips">${banks().map(b=>`<button class="strip" data-act="banked" data-id="${esc(b.id)}"><span>${esc(b.name)}</span><span class="num">${b.main?'The rest':esc(b.pct)+'%'}</span><small>${b.main?'Keeps whatever is left':b.of==='all'?'Of the full income':'Of what is left after the first share'}</small></button>`).join('')}</div>
   <div><small>How 1,000 of income splits now</small><div class="panel" style="padding:4px;margin-top:6px">${splitBox(banks())}</div></div>`,
   kept:()=>`<button data-act="acced" data-id="">Add a bank account, wallet or cash place</button><div class="strips">${places().map(a=>`<button class="strip" data-act="acced" data-id="${esc(a.id)}"><span>${esc(a.name)}</span><span class="dim">Change</span><small>${PT[a.type]} · ${esc(feeText(a))}${accFee(a.id)?` · ${esc(money(accFee(a.id).amt))} monthly fee`:''}</small></button>`).join('')}${places().some(a=>a.type!=='cash')?`<button class="strip" data-act="imtt"><span>IMTT tax on transfers</span><span class="${imtt()===''?'err':'num'}">${imtt()===''?'Not set':esc(+imtt())+'%'}</span><small>Added to every transfer from a bank or wallet</small></button>`:''}</div>${places().length>1?'<small>To remove one you no longer use, tap it. The button is at the end.</small>':''}`,
@@ -486,7 +513,7 @@ const SETV={
   phone:()=>`${cloud.installed()?'':`<div class="panel stackf"><h3>Install the app</h3><p style="margin:0">It gets its own icon and opens like any other app.</p>${cloud.canInstall()?'<button class="pri" data-act="install">Install on this phone</button>':'<p class="dim" style="margin:0">In Chrome, open the menu with the three dots and tap “Add to Home screen”, then Install.</p>'}</div>`}
   <div class="panel stackf"><h3>Notifications</h3>${!cloud.push.can?'<p style="margin:0">This browser can’t show notifications. Install the app with Chrome, then look here again.</p>':cloud.push.blocked()?'<p style="margin:0">Notifications are blocked. Open the phone’s settings, then Apps, find this app or Chrome, and allow notifications.</p>':S.pushOn==null?'<p class="dim" style="margin:0">Checking…</p>':S.pushOn?`<p style="margin:0">On. ${many()?`This phone tells you when ${esc(S.people.filter(p=>p.id!==myId()).map(p=>p.name).join(' or '))} adds an entry, comments, plans a day or asks for locked money.`:'This phone tells you when someone else in your home adds an entry.'}</p><div class="row"><button data-act="pushtest">Send a test</button><button data-act="pushoff">Turn off</button></div>`:`<p style="margin:0">${many()?`Know each time ${esc(S.people.filter(p=>p.id!==myId()).map(p=>p.name).join(' or '))} records money in or out.`:'These are for families: each phone hears when someone else adds an entry.'}</p><button data-act="pushon">Turn on notifications</button>`}</div>
   <div class="panel stackf"><h3>Password</h3><label>New password, at least 8 characters<input id="s_pw" type="password" autocomplete="new-password"></label><button data-act="newpw">Change password</button></div>
-  <button data-act="signout">Sign out of this phone</button>`,
+  <button data-act="signout">Sign out of this phone</button><button class="warn" data-act="leave">Remove my account</button>`,
   back:()=>`<div class="panel stackf"><h3>Full copy</h3><p style="margin:0">Your records are kept online, but the free database makes no copies of its own. Save a full copy once a month and keep it somewhere safe, such as Google Drive. It holds everything except the receipt photos.</p><button class="pri" data-act="fullcopy">Save a full copy</button><small>To use a copy, open Settings, Reset the app, and add it there.</small></div>
   <div class="panel stackf"><h3>List of entries</h3><p style="margin:0">All entries in one CSV file, to open in Google Sheets or Excel.</p><button data-act="csv">Download all entries</button></div>`,
   reset:()=>`<div class="panel stackf"><h3>Reset figures only</h3><p style="margin:0">Every amount goes back to zero. Your banks, percentages, places, categories and names stay as they are.</p><button data-act="reset" data-v="fig">Reset figures only</button></div>
@@ -494,7 +521,7 @@ const SETV={
   <h3>Copies you can bring back</h3><label class="filebtn">Add a copy from a file<input id="copyf" type="file" accept=".json,application/json"></label>${!S.baks?'<p class="dim">Looking for copies…</p>':S.baks.length?S.baks.map(b=>`<div class="panel stackf"><span>${esc(copyName(b))}<br><small>${b.n} ${b.n===1?'entry':'entries'}</small></span><div class="row"><button data-act="unreset" data-id="${esc(b.id)}">Bring it back</button><button class="warn" data-act="rmcopy" data-id="${esc(b.id)}">Delete this copy</button></div></div>`).join(''):`<p class="dim">${S.baks.err?'The copies can’t be reached. Check your connection and open this page again.':'None yet. The app keeps a copy each time you reset, so you can bring everything back.'}</p>`}`};
 function set(){
   const p=SETS.find(x=>x[0]===S.sp),n=oldCats().length;
-  if(p)return`<div class="back"><button data-act="sect" data-v="">Back</button><h2>${p[1]}</h2></div><div class="stackf">${SETV[p[0]]()}</div>`;
+  if(p)return`<div class="back"><button ${p[0]==='help'&&S.hb?`data-act="hback"`:'data-act="sect" data-v=""'}>Back</button><h2>${p[1]}</h2></div><div class="stackf">${SETV[p[0]]()}</div>`;
   return`<h1 class="t">Settings</h1><div class="strips">${SETS.map(([k,t,sub])=>`<button class="strip menu" data-act="sect" data-v="${k}"><span>${t}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><small>${esc(sub())}</small>${k==='cats'&&n?`<small class="err">${n} removed ${n===1?'category needs':'categories need'} sorting</small>`:''}</button>`).join('')}</div>`}
 
 /* ---------- reset: a full copy is saved first, then documents are cleared one by one ---------- */
@@ -573,7 +600,7 @@ async function dropCopy(id){
   for(const x of b.rc||[])if(!keep.has(x))await assets?.delete?.(x).catch(()=>{})}
 
 /* ---------- first opening: nothing is saved yet ---------- */
-const fresh=()=>`<h1 class="t">Family spending</h1><p>See what comes in, where it goes and what is left, on your own or with your family.</p><div class="stackf"><button class="pri" data-act="begin">Set it up</button><label class="filebtn">Bring in a full copy<input id="full" type="file" accept=".json,application/json"></label><small>A full copy is a file from this app, saved under Settings.</small>${ERR}</div>`;
+const fresh=()=>`<h1 class="t">Trac€</h1><p>See what comes in, where it goes and what is left, on your own or with your family.</p><div class="stackf"><button class="pri" data-act="begin">Set it up</button><label class="filebtn">Bring in a full copy<input id="full" type="file" accept=".json,application/json"></label><small>A full copy is a file from this app, saved under Settings.</small>${ERR}</div>`;
 const isCopy=l=>Array.isArray(l)&&l.length&&l.every(x=>Array.isArray(x)&&/^(settings\/main|(people|tx|history|budgets|plans|talk|locks|asks|days)\/[\w:.-]+)$/.test(x[0])&&x[1]&&typeof x[1]==='object')&&l.some(x=>x[0]==='settings/main'&&Array.isArray(x[1].banks)&&Array.isArray(x[1].cats))&&l.some(x=>x[0].startsWith('people/'));
 async function readCopy(file){let l;try{l=JSON.parse(await file.text())}catch{}if(!isCopy(l))throw'This is not a full copy from this app.';return l}
 /* People choose who they are again, because sign-ins are different here. Settings go in last, so a half-finished copy never opens. */
@@ -583,7 +610,7 @@ async function firstCopy(file){
   while(ops.length){say(`Bringing in ${n-ops.length+1} of ${n}`);await steady(()=>db.doc(ops[0][0]).set(ops[0][1]));ops.shift()}}
 /* A copy brought in later joins the list of copies, and nothing changes until it is chosen there. */
 async function laterCopy(file){const l=await readCopy(file),main=l.find(x=>x[0]==='settings/main');await saveCopy('file',[main,...l.filter(x=>x!==main)]);S.baks=null;await loadCopies();toast('The copy is in the list below')}
-async function fullCopy(){const items=await readAll();await dl.save({filename:'family-spending-copy-'+today()+'.json',data:JSON.stringify(items)});localStorage['family-copy']=today()}
+async function fullCopy(){const items=await readAll();await dl.save({filename:'trace-copy-'+today()+'.json',data:JSON.stringify(items)});localStorage['family-copy']=today()}
 
 /* ---------- guided setup: one step on screen at a time, kept in settings.setup so either phone can carry on ---------- */
 const BILLS=[['Rent','rent'],['Electricity','power'],['Internet and data','data'],['School fees','baby','m4'],['Security and help','home'],['Medical aid','health']];
@@ -688,7 +715,7 @@ const thumb=r=>`<a data-rc="${esc(r.id)}" target="_blank" rel="noopener">${/^ima
 const shots=t=>`<div><small>${t}</small><div class="pick" style="margin-top:4px"><label>Take a photo<input id="f_cam" type="file" accept="image/*" capture="environment"></label><label>Choose a file<input id="f_file" type="file" accept="image/*,application/pdf" multiple></label></div></div><div class="thumbs" id="fth"></div><div id="fscan"></div>`;
 const holder=()=>S.form||S.own;
 function thumbs(){const h=holder();if(!$('fth')||!h)return;$('fth').innerHTML=h.rc.map((r,i)=>`<div>${thumb(r)}<button data-act="rmrc" data-v="${i}" style="padding:4px 8px;margin-top:4px">Remove</button></div>`).join('')+(S.up?'<span>Uploading…</span>':'');
-  if(h.photo&&!h.scan&&!$('fscan').innerHTML)$('fscan').innerHTML=`<button data-act="scan" style="width:100%">Fill in from this receipt</button>${localStorage['family-reader']?'':'<small>The first time, the phone downloads the reader, about 5 MB.</small>'}`}
+  if(h.photo&&!h.scan&&!h.give&&!$('fscan').innerHTML)$('fscan').innerHTML=`<button data-act="scan" style="width:100%">Fill in from this receipt</button>${localStorage['family-reader']?'':'<small>The first time, the phone downloads the reader, about 5 MB.</small>'}`}
 /* Fills only what is still empty, and says what to check. The photo is kept whether or not it can be read. */
 async function scanNow(b){
   const h=holder(),box=$('fscan');b.disabled=true;b.textContent='Getting the reader ready';
@@ -833,6 +860,13 @@ WIN.ownEd=(id,tx)=>{const p=id?S.plans.find(p=>p.id===id):{},t=tx&&all().find(t=
   S.own={id,rc:[...(d.rc||[])],tx:p.tx||tx||''};
   show(id?'Change asset':'Add an asset',`${shots('Receipt, guarantee card, or a photo of the item')}${fi('x_name','What is it?',d.name||'','placeholder="Samsung fridge"')}<div class="row">${fi('x_amt','Price',d.amt?d.amt/100:'',DEC)}${fi('x_date','Date bought',d.date||'','type="date"')}</div>${fi('x_place','Shop or seller',d.place||'')}${fi('x_tel','Shop’s phone number or address',d.tel||'')}
   <div class="row">${fi('x_rno','Receipt number',d.rno||S.no||'')}${fi('x_serial','Serial number or IMEI',d.serial||'')}</div>${fs('x_gu','How long is the guarantee?',GU,d.gu||(d.until?'d':''))}${fi('x_until','Guarantee ends on',d.until||'','type="date"')}${fi('x_note','Notes, such as what the guarantee covers',d.note||'')}${ERR}<button class="pri" id="fsave" data-act="saveown" data-id="${esc(id||'')}">Save</button>${S.own.tx||id?'':'<small>This does not take money from your banks. To record the payment too, use Add and tick “Keep it as an asset”.</small>'}${id?delBtn('rmown',id,'Delete this asset'):''}`);S.no='';thumbs()};
+WIN.give=()=>{const c=FAMILY.support;S.own={rc:[],give:true};
+  show('I have sent something',`<p style="margin:0">Thank you! Add the message or a screenshot that shows the payment, so it can be found and thanked properly.</p>${fi('x_name','Your name',me()?.name||'','maxlength="60"')}<div class="row">${fi('x_amt','Amount',"",DEC)}${fs('x_way','Sent with',c.ways.map(w=>[w,w]),c.ways[0])}</div>${shots('Proof of payment')}${fi('x_note','A message (if you like)','','maxlength="400"')}
+  <p class="note">Only the developer sees this: your name, the amount, the proof and your message. None of your money records are shared.</p>${ERR}<button class="pri" id="fsave" data-act="dogive">Send it</button>`)};
+WIN.leave=()=>{const o=S.people.filter(p=>p.uid&&p.uid!==S.uid),l=!o.length;
+  show('Remove my account',cloud.owner&&l?'<p>You run this copy of Trac€. Without your account nobody could invite new people, so it can’t be removed here. You can clear your records under Settings, Reset the app.</p>':
+  `<p>${l?'You are the only one here, so this deletes everything for good: all entries, plans, receipts and copies, and your sign-in. It can’t be undone.':`${esc(o.map(p=>p.name).join(' and '))} will keep the records you share, with your name on what you added. Your sign-in is deleted and you can’t open the records any more. ${o.length>1?'They':esc(o[0].name)} can invite you back.`}</p>${l?'<button data-act="fullcopy">Save a full copy first</button>':''}
+  <label>Your password<input id="x_pw" type="password" autocomplete="current-password"></label><label class="ck"><input id="x_ok" type="checkbox">${l?'Delete all my records for good':'I understand that I will lose access'}</label>${ERR}<button class="warn" data-act="doleave" data-v="${l?1:''}">Remove my account</button>`)};
 WIN.own=id=>{const p=S.plans.find(p=>p.id===id);if(!p)return close();const f=[['Price',p.amt?money(p.amt):''],['Bought',p.date?nice(p.date):''],['Shop',p.place],['Shop contact',p.tel],['Receipt number',p.rno],['Serial number',p.serial],['Notes',p.note]].filter(x=>x[1]);
   show(p.name,`${p.until?`<p class="${p.until<today()?'dim':''}" style="margin:0;font-weight:600">${esc(guar(p))}</p>`:''}<dl class="facts">${f.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl><div class="proof stackf">${(p.rc||[]).map(thumb).join('')||'<p class="note">No receipt photo yet. Shops usually ask for the receipt, so add a photo while you still have it.</p>'}</div>${ERR}
   <button class="pri" data-act="shareown" data-id="${esc(id)}">Send the details and receipt</button>${p.tx&&S.tx.some(t=>t.id===p.tx)?`<button data-act="open" data-id="${esc(p.tx)}">See the payment</button>`:''}<button data-act="owned" data-id="${esc(id)}">Change the details</button>${p.closed?`<button data-act="ownend" data-id="${esc(id)}">Put it back in the list</button>`:`<button data-act="ownend" data-id="${esc(id)}">Sold, given away or thrown out</button>`}`)};
@@ -1000,10 +1034,10 @@ const act={
   alone:async(e,b)=>{const back=keepNames();b.disabled=true;try{for(const p of S.people.filter(p=>!p.uid))if(!S.tx.some(t=>t.who===p.id)){await db.doc('people/'+p.id).delete();put('people',S.people.filter(x=>x.id!==p.id))}}catch(x){toast(wmsg(x))}render(true);back();if(many())toast('Someone has already joined, so this stays a family.')},
   addp:async(e,b)=>{if(e.v&&many())return;const back=keepNames();b.disabled=true;try{await newPerson()}catch(x){toast(wmsg(x))}render(true);back()},
   rmp:async(e,b)=>{const back=keepNames();if(!sure(b,'Tap again to remove'))return;b.disabled=true;try{await db.doc('people/'+e.id).delete();put('people',S.people.filter(p=>p.id!==e.id))}catch(x){toast(wmsg(x))}render(true);back()},
-  invite:async(e,b)=>{if(e.v==='new')return link(b,'new',{for:'Send it to one person. They set up their own space, and can invite their family from there.'},'You are invited to use the Family spending app to keep your own money records. Open this link to start:');
+  invite:async(e,b)=>{if(e.v==='new')return link(b,'new',{for:'Send it to one person. They set up their own space, and can invite their family from there.'},'You are invited to use Trac€ to keep your own money records. Open this link to start:');
     try{await savePeople()}catch(x){return toast(typeof x==='string'?x:wmsg(x))}const p=S.people.find(p=>p.id===e.id);
-    if(e.v==='join')return link(b,'join',{as:p.id,phone:p.phone,for:`Send it only to ${p.name}. It lets them into your family’s records.`},`${p.name}, open this link to join our family’s spending app:`);
-    return link(b,'password',{user:p.uid,phone:p.phone,for:`Send it only to ${p.name}. It lets them choose a new password.`},`${p.name}, open this link to choose a new password for our spending app:`)},
+    if(e.v==='join')return link(b,'join',{as:p.id,phone:p.phone,for:`Send it only to ${p.name}. It lets them into your family’s records.`},`${p.name}, open this link to join our family on Trac€:`);
+    return link(b,'password',{user:p.uid,phone:p.phone,for:`Send it only to ${p.name}. It lets them choose a new password.`},`${p.name}, open this link to choose a new password for Trac€:`)},
   copylink:async(e,b)=>{try{await navigator.clipboard.writeText(S.link);b.textContent='Copied'}catch{toast('Press and hold the link to copy it.')}},
   install:()=>cloud.install().then(()=>render(true)),
   pushon:async(e,b)=>{b.disabled=true;b.textContent='Turning on';try{await cloud.push.on();toast('Notifications are on')}catch(x){toast(typeof x==='string'?x:'Notifications were not turned on. Check your connection and try again.')}S.pushOn=await cloud.push.isOn();render(true)},
@@ -1013,13 +1047,24 @@ const act={
   signout:(e,b)=>{if(sure(b,'Tap again to sign out')){b.disabled=true;cloud.signOut()}},
   fullcopy:async(e,b)=>{b.disabled=true;try{await fullCopy();toast('Copy saved to your downloads')}catch{toast('The copy was not saved. Check your connection and try again.')}render(true)},
   scan:(e,b)=>scanNow(b),
+  tipgo:e=>{const t=tipList().find(t=>t.key===e.id);for(const[a,v,id]of t?.go||[])act[a]({v,id})},tipnext:()=>{S.ti=(S.ti||0)+1;render(true)},
+  tipok:e=>{localStorage[HID]=JSON.stringify({...tipsHid(),[e.id]:addDays(today(),14)});S.ti=0;render(true)},
+  help:e=>{S.hb={tab:S.tab,sp:S.sp,pv:S.pv};S.hq='';S.hg=TRACE.TOPIC[e.v]||'about';S.tab='set';S.sp='help';S.dirty=false;scrollTo(0,0);render(true)},
+  hback:()=>{Object.assign(S,S.hb);S.hb=null;scrollTo(0,0);render(true)},
+  copynum:async(e,b)=>{try{await navigator.clipboard.writeText(FAMILY.support.number);b.textContent='Copied'}catch{toast('Press and hold the number to copy it.')}},
+  give:()=>win('give'),
+  dogive:(e,b)=>{const a=amtOf('x_amt'),o=S.own;if(!(a>0))return fail('Enter the amount.');if(!o.rc.length)return fail('Add a screenshot or photo that shows the payment.');
+    go(b,async()=>{let r;try{r=await cloud.support({name:val('x_name'),amt:a,cur:S.set.currency,way:val('x_way'),note:val('x_note'),rc:o.rc.slice(0,3)})}catch{throw'It was not sent. Check your connection and try again.'}if(r.problem)throw r.problem;close();render(true);toast('Delivered. Thank you for keeping Trac€ going!')})},
+  thank:async(e,b)=>{const t=val('ty_'+e.id);if(!t)return toast('Write a few words first.');b.disabled=true;try{const r=await cloud.thank(e.id,t,me()?.name||'');if(r.problem)throw r.problem;S.dirty=false;render(true);toast('Your thank-you is on its way')}catch(x){b.disabled=false;toast(typeof x==='string'?x:'It was not sent. Check your connection and try again.')}},
+  leave:()=>win('leave'),
+  doleave:(e,b)=>{if(!val('x_pw'))return fail('Type your password.');if(!$('x_ok').checked)return fail('Tick the box to confirm.');if(!sure(b,'Tap again to remove it for good'))return;go(b,async()=>{await cloud.leave($('x_pw').value,!!e.v);$('dlg').close()})},
   own:e=>win('own',e.id),owned:e=>win('ownEd',e.id||'',e.v||''),
   saveown:(e,b)=>go(b,async()=>{const id=e.id;await saveOwn(id);if(!id){S.tab='plans';S.pv='own'}close();render(true);toast('Saved')}),
   rmown:(e,b)=>{if(sure(b,'Tap again to delete for good'))go(b,async()=>{await rmPlan(e.id);close();toast('Deleted')})},
   ownend:(e,b)=>go(b,async()=>{const d=planDoc(e.id);if(d.closed)delete d.closed;else d.closed=true;await savePlan(e.id,d);close();toast(d.closed?'Moved to the end of the list':'Back in the list')}),
   shareown:(e,b)=>{b.disabled=true;b.textContent='Getting the receipt';const p=S.plans.find(p=>p.id===e.id);shareOwn(p).catch(()=>toast('The receipt could not be sent. Check your connection and try again.')).finally(()=>{b.disabled=false;b.textContent='Send the details and receipt'})},
   news:()=>{S.newFrom=me()?.seen||'';S.nn=30;S.sp='';S.dirty=false;S.tab='news';markSeen();pushState();if($('dlg').open)close();scrollTo(0,0);render(true)},morenews:()=>{S.nn+=50;render(true)},
-  goto:e=>{const i=e.v.indexOf(':'),k=e.v.slice(0,i),v=e.v.slice(i+1);if(k==='bank')return win('bank',v);if(k==='tab')return act.tab({v});if(k==='sect'){S.tab='set';return act.sect({v})}const a=about(e.v);if(!a)return toast('It is not there any more.');a.open();if(e.t)$('dlg').querySelector('.talk')?.scrollIntoView({block:'center'})},
+  goto:e=>{const i=e.v.indexOf(':'),k=e.v.slice(0,i),v=e.v.slice(i+1);if(k==='bank')return win('bank',v);if(k==='tab')return act.tab({v});if(k==='sect')return act.sect({v});const a=about(e.v);if(!a)return toast('It is not there any more.');a.open();if(e.t)$('dlg').querySelector('.talk')?.scrollIntoView({block:'center'})},
   talk:(e,b)=>talking(b,async(on,el)=>{const i=el.querySelector('input'),text=i.value.trim();if(!text)return i.focus();await keep('talk',newId('c'),{on,by:myId(),at:now(),text});i.value='';const a=about(on,reader());tellAll(`${person(myId())} on ${a?.name||'an entry'}: “${text}”`)}),
   untalk:(e,b)=>{if(sure(b,'Tap again to delete'))talking(b,()=>drop('talk',e.id))},
   like:(e,b)=>talking(b,async on=>{const id='like_'+on+'_'+myId();if(S.talk.some(c=>c.id===id))return drop('talk',id);await keep('talk',id,{on,by:myId(),at:now(),like:true});tellAll(`${person(myId())} likes ${about(on,reader())?.name||'an entry'}`)}),
@@ -1039,7 +1084,7 @@ const act={
   addfam:()=>win('addfam'),
   dofam:(e,b)=>{const name=val('x_name'),phone=val('x_tel').replace(/\D/g,'');if(!name)return fail('Type their name.');if(S.people.some(p=>low(p.name)===low(name)))return fail('Someone with this name is already on the list.');
     go(b,async()=>{const id=newId('p');await keep('people',id,{name,phone,order:S.people.length+1});S.tab='set';S.sp='people';S.dirty=false;render(true);if(!await act.invite({v:'join',id},b))close()})},
-  sect:e=>{if($('dlg').open){close();S.tab='set'}S.sp=e.v;S.tab='set';if(e.v==='phone')pushState();S.dirty=false;scrollTo(0,0);if(e.v==='reset'){S.baks=null;S.ops=null;loadCopies()}render(true)},
+  sect:e=>{if($('dlg').open)close();S.sp=e.v;S.tab='set';S.hb=null;if(e.v==='help')S.hq='';if(e.v==='phone')pushState();S.dirty=false;scrollTo(0,0);if(e.v==='reset'){S.baks=null;S.ops=null;loadCopies()}render(true)},
   reset:e=>{S.ops=null;win('reset',e.v)},doreset:(e,b)=>{if(!pending(e.v)&&!sure(b,'Tap again to clear'))return;go(b,()=>doReset(e.v,b))},
   unreset:(e,b)=>{if(!pending(e.id)&&!sure(b,'Tap again to bring it back'))return;go(b,()=>bringBack(e.id,b))},
   rmcopy:(e,b)=>{if(!sure(b,'Tap again to delete for good'))return;go(b,async()=>{await dropCopy(e.id);await loadCopies();toast('Copy deleted')})},
@@ -1131,14 +1176,18 @@ const act={
   iam:async(e,b)=>{const id=$('g_p').value||'p'+Date.now().toString(36),name=$('g_n').value.trim();if(!name)return fail('Type a name.');b.disabled=true;const now=new Date().toISOString();try{const o=S.people.find(p=>p.id===id);if(o)await db.doc('people/'+id).update({name,uid:S.uid,seen:now});else await db.doc('people/'+id).set({name,uid:S.uid,seen:now,order:9});put('people',[...S.people.filter(p=>p.id!==id),{...o,id,name,uid:S.uid,seen:now}]);close()}catch(x){b.disabled=false;S.skip=true;fail(wmsg(x))}},
   tmpl:async()=>{const y=today().slice(0,4),o=S.set.banks.find(b=>!b.main&&!b.off),c=tops()[0],w=(me()||S.people[0]).name;
     const t=[COLS,[y+'-01-05','EXAMPLE salary','','Income','','Work and business','',w,'','500'],[y+'-01-06','EXAMPLE '+c.name.toLowerCase(),'Name of shop','Spent',mainBank().name,c.name,kids(c.id)[0]?.name||'',w,'20',''],...(o?[[y+'-01-07','EXAMPLE '+o.name.toLowerCase()+' payment','','Spent',o.name,'','',w,'50','']]:[])];
-    try{await dl.save({filename:'family-spending-template.csv',data:t.map(r=>r.map(q).join(',')).join('\n')})}catch(x){toast('The file was not saved.')}},
+    try{await dl.save({filename:'trace-template.csv',data:t.map(r=>r.map(q).join(',')).join('\n')})}catch(x){toast('The file was not saved.')}},
   doimp:(e,b)=>doImport(b),
   rmimp:async(e,b)=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to remove';return}b.disabled=true;const m=S.imps.find(x=>x.id===e.id);try{for(const d of m.docs)await db.doc('history/'+d).delete();if($('dlg').open)close();else render(true);toast('Import removed')}catch(x){b.disabled=false;toast(wmsg(x))}},
-  csv:async()=>{const t=[[...COLS,'Kept in or paid with'],...all().sort(byDate).map(t=>[t.date,t.desc,t.place,TYPE[t.kind],bank(t.bank)?.name,t.kind==='out'?catTop(t.cat)?.name:catName(t),t.kind==='out'&&cat(t.cat)?.parent?cat(t.cat).name:'',person(t.who),t.kind==='out'?t.amt/100:'',t.kind==='in'?t.amt/100:'',place(t.acc)?.name])].map(r=>r.map(q).join(',')).join('\n');try{await dl.save({filename:'family-spending-'+today()+'.csv',data:t})}catch(x){toast('The file was not saved.')}}
+  csv:async()=>{const t=[[...COLS,'Kept in or paid with'],...all().sort(byDate).map(t=>[t.date,t.desc,t.place,TYPE[t.kind],bank(t.bank)?.name,t.kind==='out'?catTop(t.cat)?.name:catName(t),t.kind==='out'&&cat(t.cat)?.parent?cat(t.cat).name:'',person(t.who),t.kind==='out'?t.amt/100:'',t.kind==='in'?t.amt/100:'',place(t.acc)?.name])].map(r=>r.map(q).join(',')).join('\n');try{await dl.save({filename:'trace-'+today()+'.csv',data:t})}catch(x){toast('The file was not saved.')}}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)act[b.dataset.act]?.(b.dataset,b)});
 $('dlg').addEventListener('cancel',e=>{e.preventDefault();close()});
 document.addEventListener('input',e=>{const t=e.target,i=t.id;
+  if(/^[fx]_acc$/.test(i)&&$(i[0]+'_feev')){const d=feeDef(t.value);$(i[0]+'_feev').value=d.feev;$(i[0]+'_feet').value=d.feet}
+  if(i==='hq'){S.hq=t.value;$('hg_l').hidden=!!t.value.trim();$('qa').innerHTML=qaList()}
+  else if('ty' in t.dataset)S.dirty=true;
+  else if(i==='oq'){S.oq=t.value;$('ownl').innerHTML=ownRows()}
   if(/^[fx]_(acc|ty)$/.test(i)&&$(i[0]+'_feev'))payFill(i[0],i.endsWith('ty')?t.value:!S.dl?undefined:S.dl[0]==='xfer'?moveTy():'tr');else if(i==='x_to'&&S.dl?.[0]==='xfer')payFill('x',moveTy());
   if(t.closest('.dl'))return daySum();
   if(i==='oq'){S.oq=t.value;$('ownl').innerHTML=ownRows()}
@@ -1159,6 +1208,8 @@ document.addEventListener('change',e=>{const t=e.target,k={fm:'m',fw:'who',fb:'b
   else if(t.id==='nm'){if(t.value){S.nd=t.value;render(true)}}
   else if(t.id==='ndate'){if(t.value&&t.value<today())toast('Choose today or a later date.');else if(t.value){S.nd='d:'+t.value;render(true)}}
   else if(t.id==='nx'){S.nx=t.checked;render(true)}
+  else if(t.id==='hg'){S.hg=t.value;$('qa').innerHTML=qaList()}
+  else if(t.id==='htips'){if(t.checked)localStorage.removeItem(NOTIPS);else localStorage[NOTIPS]=1}
   else if(t.id==='ct'){S.ct=t.value;render(true)}
   else if(t.id==='yy'){S.y=t.value;S.ym='';render(true)}else if(t.id==='yw'){S.yw=t.value;render(true)}
   else if(t.id==='by'){S.by=t.value;S.dirty=false;render(true)}
@@ -1190,6 +1241,7 @@ async function start(){
   db.doc('settings/main').onSnapshot(s=>{if(s.exists)put('set',s.data());else if(!s.metadata.fromCache)S.set=false;got(s)},bad);
   db.collection('people').onSnapshot(s=>{put('people',docs(s).sort((a,b)=>(a.order||9)-(b.order||9)));got(s)},bad);
   db.collection('budgets').onSnapshot(s=>{put('bud',Object.fromEntries(docs(s).map(b=>[b.id,b])));got(s)},bad);
+  db.collection('gifts').onSnapshot(s=>{S.gifts=docs(s);if(ready())render()},()=>{});
   db.collection('plans').onSnapshot(s=>{put('plans',docs(s));got(s)},bad);
   db.collection('history').onSnapshot(s=>{S.imps=batches(s.docs);put('hist',s.docs.flatMap(d=>(d.data().rows||[]).map(r=>({who:'p1',...r,date:r.d,hist:true,doc:d.id}))));got(s)},bad);
   /* Says what others just did while the app is open. New entries have their own message below. */

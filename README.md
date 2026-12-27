@@ -1,4 +1,6 @@
-# Family spending
+# Trac€
+
+The name comes from “trace”: it shows where your money goes. The € is part of the name, not a currency.
 
 A small money app for one person or a family. It installs on a phone from the browser, opens without a connection, splits income into banks by percentage, tracks bills, debts, pledges and goals, reads receipts on the phone, and keeps the receipt and guarantee of things you buy.
 
@@ -24,6 +26,9 @@ The person who owns the Supabase project can open the whole database from the Su
 - A free Supabase project pauses after about a week with very little use. Its owner can start it again from the dashboard.
 - The free plan makes no backups. Save a full copy now and then under Settings, Back up. It does not include receipt photos.
 - After changing any file, run `node tools/stamp.mjs` before you push. Without it, phones keep the old version.
+
+- Tips and help answers are in `guide.js`. The number on the page “Support Trac€” is in `config.js`. Take that line out to hide the page.
+- After changing `supabase/functions/family`, deploy it again. Pushing to GitHub does not do that.
 
 ## Parts made by others
 

@@ -1,8 +1,8 @@
 /* Keeps the app itself on the phone, so it opens fast and without a connection. Family records are never kept here.
    VERSION is written by tools/stamp.mjs. Run that after changing any file, or phones keep the old copy. */
-const VERSION = '6c4f025db7';
+const VERSION = 'f56c6492db';
 const NAME = 'family-app-', SHELL = NAME + VERSION, READER = 'family-reader-7.0.0';
-const FILES = ['./', 'app.css', 'app.js', 'cloud.js', 'scan.js', 'config.js', 'manifest.webmanifest', 'vendor/supabase.js',
+const FILES = ['./', 'app.css', 'app.js', 'cloud.js', 'scan.js', 'guide.js', 'config.js', 'manifest.webmanifest', 'vendor/supabase.js',
   'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-600-normal.woff2', 'fonts/inter-tight-latin-600-normal.woff2',
   'icons/icon-192.png', 'icons/badge-96.png'];
 
@@ -30,7 +30,7 @@ self.addEventListener('fetch', e => {
 
 self.addEventListener('push', e => e.waitUntil((async () => {
   let text = 'There is a new entry.'; try { text = e.data.json().text } catch {}
-  await self.registration.showNotification('Family spending', { body: text, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: 'e' + Date.now() });
+  await self.registration.showNotification('Trac€', { body: text, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: 'e' + Date.now() });
 })()));
 self.addEventListener('notificationclick', e => {
   e.notification.close();
