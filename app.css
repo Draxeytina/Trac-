@@ -72,3 +72,4 @@ dialog::backdrop{background:#000a}
 .proof img{width:100%;border-radius:8px;display:block;background:var(--bg);min-height:120px}
 .facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;margin:0}.facts dt{color:var(--dim);font-size:14px}.facts dd{margin:0;text-align:right;overflow-wrap:anywhere}
 .thumbs:empty,#fscan:empty{display:none}
+small.err:empty{display:none}summary{cursor:pointer;min-height:32px;font-size:15px}
