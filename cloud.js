@@ -2,8 +2,8 @@
    The app in app.js only talks to window.cloud, so it never needs to know where things are stored. */
 {
 const conf = window.FAMILY, $ = i => document.getElementById(i);
-const WATCHED = ['settings', 'people', 'tx', 'history', 'budgets', 'plans', 'gifts', 'talk', 'locks', 'asks', 'days', 'notices'];
-const PAGE = 500, ME = 'family-me', HOME = 'family-home', AS = 'family-as';
+const WATCHED = ['settings', 'people', 'tx', 'history', 'budgets', 'plans', 'gifts', 'talk', 'locks', 'asks', 'days', 'notices', 'chat'];
+const PAGE = 500, TALK = 200, ME = 'family-me', HOME = 'family-home', AS = 'family-as';
 const sb = window.supabase.createClient(conf.url, conf.key, { auth: { storageKey: 'family-auth', detectSessionInUrl: false } });
 const cloud = window.cloud = { late: false, onlate: null };
 const wait = ms => new Promise(f => setTimeout(f, ms));
@@ -23,7 +23,7 @@ async function kv(mode, fn) { const d = await idb(); try { return await new Prom
 const local = { get: () => kv('readonly', s => s.get('docs')).catch(() => null), set: v => kv('readwrite', s => s.put(v, 'docs')).catch(() => {}), clear: () => kv('readwrite', s => s.clear()).catch(() => {}) };
 
 const store = new Map(), touched = new Map(), watchers = new Set();
-let uid = null, home = null, fresh = false, tick = 0, keepT = 0, seen = false, channel = null, loading = null, again = false, out = false;
+let uid = null, home = null, fresh = false, tick = 0, keepT = 0, seen = false, channel = null, chatN = TALK, loading = null, again = false, out = false;
 
 const docSnap = (path, row) => ({ id: last(path), exists: !!row, data: () => row?.data, metadata: { fromCache: !fresh } });
 const collSnap = c => ({ metadata: { fromCache: !fresh }, docs: [...store].filter(([p]) => coll(p) === c).sort((a, b) => a[0] < b[0] ? -1 : 1).map(([p, r]) => docSnap(p, r)) });
@@ -43,15 +43,29 @@ async function pages(cs) {
     rows.push(...part); if (part.length < PAGE) return rows; after = part.at(-1).path;
   }
 }
+/* The chat grows for years, so only the latest messages are read. Their ids start with the time, so they sort by it. */
+async function chats(n) {
+  const rows = [];
+  while (rows.length < n) {
+    const size = Math.min(PAGE, n - rows.length); let q = sb.from('docs').select('path,data,rev').eq('coll', 'chat');
+    if (rows.length) q = q.lt('path', rows.at(-1).path);
+    const part = await ask(q.order('path', { ascending: false }).limit(size));
+    rows.push(...part); if (part.length < size) break;
+  }
+  return rows;
+}
 /* Reads everything again and works out what changed. Anything saved while it was reading is left alone. */
 async function load() {
-  const from = tick, rows = await pages(WATCHED), have = new Set(), diff = new Set();
+  const from = tick, n = chatN, [most, chat] = await Promise.all([pages(WATCHED.filter(c => c !== 'chat')), chats(n)]), rows = [...most, ...chat], have = new Set(), diff = new Set();
   const free = p => !(touched.get(p) > from);
   for (const r of rows) { have.add(r.path); const had = store.get(r.path); if (free(r.path) && had?.rev !== r.rev) { store.set(r.path, { data: r.data, rev: r.rev }); diff.add(coll(r.path)) } }
   for (const p of [...store.keys()]) if (!have.has(p) && free(p)) { store.delete(p); diff.add(coll(p)) }
+  cloud.older = chat.length >= n;
   const first = !fresh; fresh = true; seen = true;
   if (first) changed(); else if (diff.size) changed([...diff].map(c => c + '/'));
 }
+/* Brings in earlier chat messages. */
+cloud.earlier = async () => { chatN += TALK; await refresh(); if (cloud.late) { chatN -= TALK; throw trouble() } };
 const setLate = v => { if (cloud.late === v) return; cloud.late = v; cloud.onlate?.(v) };
 function refresh() {
   if (!uid || out) return;
