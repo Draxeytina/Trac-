@@ -75,7 +75,7 @@ dialog::backdrop{background:#000a}
 .facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;margin:0}.facts dt{color:var(--dim);font-size:14px}.facts dd{margin:0;text-align:right;overflow-wrap:anywhere}
 .thumbs:empty,#fscan:empty{display:none}
 .says{margin-top:16px;display:grid;gap:10px}.says p{margin:0}.says .link{text-align:left}
-.qa{border-bottom:1px solid var(--line)}.qa:last-child{border:0}.qa summary{cursor:pointer;font-weight:600;padding:12px 0}
+.qa{border-bottom:1px solid var(--line)}.qa:last-child{border:0}.qa summary{cursor:pointer;font-weight:600;padding:12px 0}.qa ol{margin:0 0 12px;padding-left:24px}.qa li{margin:6px 0;padding-left:4px}.qa button{margin:0 0 16px}
 small.err:empty{display:none}summary{cursor:pointer;min-height:32px;font-size:15px}
 .bell{position:relative;border:0;background:none;padding:8px;min-width:44px}.bell svg{width:26px;height:26px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.bell b{position:absolute;top:0;right:-2px;min-width:20px;padding:0 5px;border-radius:10px;background:var(--red);color:light-dark(#fff,#0b0d0f);font-size:12px;line-height:20px;text-align:center}
 nav button{position:relative}.dot{position:absolute;top:4px;left:calc(50% + 9px);width:10px;height:10px;border-radius:5px;background:var(--red)}

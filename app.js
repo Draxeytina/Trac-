@@ -187,7 +187,7 @@ function render(force){
   $('app').innerHTML=voice((S.late?'<p class="err">No connection. You can look, but new entries can’t be saved until it is back.</p>':'')+({home,list,plans,year,set,news}[S.tab])()+helpLink());
   if(S.tab==='year'&&S.plan==='budget')budSum();
 }
-const helpLink=()=>{const t=S.tab==='set'?S.sp:S.pv==='need'&&S.tab==='plans'?'need':S.tab;return TRACE.TOPIC[t]?`<p style="margin:24px 0 0;text-align:center"><button class="link" data-act="help" data-v="${t}">Questions about this page?</button></p>`:''};
+const helpLink=()=>{const t=S.tab==='set'?S.sp:S.tab==='plans'?S.pv:S.tab;return TRACE.TOPIC[t]?`<p style="margin:24px 0 0;text-align:center"><button class="link" data-act="help" data-v="${t}">Questions about this page?</button></p>`:''};
 const chargeText=t=>money(t.fee)+(t.tax?`, of which IMTT is ${money(t.tax)}`:'');
 const TYPE={in:'Income',out:'Spent',move:'Between banks',skip:'Moved, not counted',borrow:'Between banks',repay:'Between banks',goal:'Between banks',debt:'Moved, borrowed or lent',pay:'Moved, debt payment',xfer:'Moved, between places',count:'Moved, money counted'};
 const sign=t=>t.kind==='in'||(t.kind==='debt'&&t.debt.dir==='owe')||(t.kind==='pay'&&t.dir==='owed')?'+':/^(out|debt|pay)$/.test(t.kind)?'-':'';
@@ -492,11 +492,15 @@ const SETS=[
   ...(FAMILY.support?.number?[['support','Support Trac€',()=>{const n=cloud.owner?giftsIn().filter(g=>!g.thanks).length:0;return n?`${n} waiting for your thanks`:'Say thank you to the developer'}]]:[])];
 /* What people sent the developer. Only the home that runs this copy of the app holds what others sent. */
 const byAt=(a,b)=>a.at<b.at?1:-1,giftsIn=()=>S.gifts.filter(g=>g.home).sort(byAt),giftsOut=()=>S.gifts.filter(g=>g.uid===S.uid).sort(byAt);
-const qaRow=([q,a],open)=>`<details class="qa" ${open===true?'open':''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`;
-function qaList(){const q=low(S.hq);if(!q)return TRACE.HELP.find(h=>h[0]===S.hg)[2].map(qaRow).join('');
-  const w=q.split(/\s+/),l=[...new Set(TRACE.HELP.flatMap(h=>h[2]))].filter(x=>{const t=x.join(' ').toLowerCase();return w.every(y=>t.includes(y))});
-  return l.length?l.map(x=>qaRow(x,l.length<4)).join(''):'<p class="dim">No answer has those words. Try one simple word, such as “goal” or “charge”.</p>'}
-const qaBox=()=>`<input id="hq" type="search" placeholder="Search for an answer" aria-label="Search for an answer" value="${esc(S.hq||'')}"><label id="hg_l" ${S.hq?'hidden':''}>Topic<select id="hg">${opts(TRACE.HELP.map(h=>[h[0],h[1]]),S.hg)}</select></label><div id="qa" class="panel">${qaList()}</div>`;
+/* help.js holds the answers and the search. It is loaded the first time help opens. */
+let helpWait;const helpLoad=()=>helpWait??=new Promise((ok,no)=>{const e=document.createElement('script');e.src='help.js';e.onload=ok;e.onerror=()=>{helpWait=null;e.remove();no()};document.head.append(e)});
+const helpFill=()=>{if($('qa'))$('qa').innerHTML=voice(qaList());const t=$('hg');if(t&&window.HELP)t.innerHTML=opts(HELP.TOPICS.map(h=>[h[0],h[1]]),S.hg)};
+const qaRow=(x,open)=>`<details class="qa" ${open===true?'open':''}><summary>${esc(x.q)}</summary>${x.a?`<p>${esc(x.a)}</p>`:''}${x.s?`<ol>${x.s.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>`:''}${x.n?`<p>${esc(x.n)}</p>`:''}${x.go&&!S.set.setup?`<button data-act="helpgo" data-v="${esc(x.go)}">Take me there</button>`:''}</details>`;
+function qaList(){
+  if(!window.HELP){helpLoad().then(helpFill,()=>{if($('qa'))$('qa').innerHTML='<p class="err">The answers could not be opened. Check your connection and open this page again.</p>'});return'<p class="dim">Opening the answers…</p>'}
+  const q=(S.hq||'').trim();if(!q)return(HELP.TOPICS.find(h=>h[0]===S.hg)||HELP.TOPICS[0])[2].map(qaRow).join('');
+  const r=HELP.find(q);return r.list.length?(r.sure?'':'<p class="dim">Nothing fits all of those words. These come closest.</p>')+r.list.map((x,i)=>qaRow(x,!i&&r.sure)).join(''):'<p class="dim">No answer has those words. Try other words, such as “goal” or “charge”, or clear the search and choose a topic.</p>'}
+const qaBox=()=>`<input id="hq" type="search" placeholder="Ask a question or type a word" aria-label="Search for an answer" value="${esc(S.hq||'')}"><label id="hg_l" ${S.hq?'hidden':''}>Topic<select id="hg">${window.HELP?opts(HELP.TOPICS.map(h=>[h[0],h[1]]),S.hg):''}</select></label><div id="qa" class="panel">${qaList()}</div>`;
 const SETV={
   help:()=>{S.hg??='about';return qaBox()+`
   <label class="ck"><input type="checkbox" id="htips" ${localStorage[NOTIPS]?'':'checked'}>Show tips on Home on this phone</label>`},
@@ -1056,6 +1060,10 @@ const act={
   tipgo:e=>{const t=tipList().find(t=>t.key===e.id);for(const[a,v,id]of t?.go||[])act[a]({v,id})},tipnext:()=>{S.ti=(S.ti||0)+1;render(true)},
   tipok:e=>{localStorage[HID]=JSON.stringify({...tipsHid(),[e.id]:addDays(today(),14)});S.ti=0;render(true)},
   help:e=>{S.hb={tab:S.tab,sp:S.sp,pv:S.pv};S.hq='';S.hg=TRACE.TOPIC[e.v]||'about';S.tab='set';S.sp='help';S.dirty=false;scrollTo(0,0);render(true)},
+  /* From an answer to the page or window it is about. Back in the list of settings pages works as usual. */
+  helpgo:e=>{const[k,v]=e.v.split(':');if($('dlg').open)close();S.hb=null;S.dirty=false;
+    if(k==='set')return act.sect({v});if(k==='act'){if(!/^(news|recon)$/.test(v)){S.sp='';act.tab({v:'home'})}return act[v]({})}
+    if(v==='need')return act.need();if(k==='plans')S.pv=v;if(k==='year')S.plan=v;act.tab({v:k})},
   wizhelp:()=>{S.hq='';S.hg='start';win('help')},
   hback:()=>{Object.assign(S,S.hb);S.hb=null;scrollTo(0,0);render(true)},
   copynum:async(e,b)=>{try{await navigator.clipboard.writeText(FAMILY.support.number);b.textContent='Copied'}catch{toast('Press and hold the number to copy it.')}},
@@ -1192,7 +1200,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 $('dlg').addEventListener('cancel',e=>{e.preventDefault();close()});
 document.addEventListener('input',e=>{const t=e.target,i=t.id;
   if(/^[fx]_acc$/.test(i)&&$(i[0]+'_feev')){const d=feeDef(t.value);$(i[0]+'_feev').value=d.feev;$(i[0]+'_feet').value=d.feet}
-  if(i==='hq'){S.hq=t.value;$('hg_l').hidden=!!t.value.trim();$('qa').innerHTML=qaList()}
+  if(i==='hq'){S.hq=t.value;$('hg_l').hidden=!!t.value.trim();$('qa').innerHTML=voice(qaList())}
   else if('ty' in t.dataset)S.dirty=true;
   else if(i==='oq'){S.oq=t.value;$('ownl').innerHTML=ownRows()}
   if(/^[fx]_(acc|ty)$/.test(i)&&$(i[0]+'_feev'))payFill(i[0],i.endsWith('ty')?t.value:!S.dl?undefined:S.dl[0]==='xfer'?moveTy():'tr');else if(i==='x_to'&&S.dl?.[0]==='xfer')payFill('x',moveTy());
@@ -1215,7 +1223,7 @@ document.addEventListener('change',e=>{const t=e.target,k={fm:'m',fw:'who',fb:'b
   else if(t.id==='nm'){if(t.value){S.nd=t.value;render(true)}}
   else if(t.id==='ndate'){if(t.value&&t.value<today())toast('Choose today or a later date.');else if(t.value){S.nd='d:'+t.value;render(true)}}
   else if(t.id==='nx'){S.nx=t.checked;render(true)}
-  else if(t.id==='hg'){S.hg=t.value;$('qa').innerHTML=qaList()}
+  else if(t.id==='hg'){S.hg=t.value;$('qa').innerHTML=voice(qaList())}
   else if(t.id==='htips'){if(t.checked)localStorage.removeItem(NOTIPS);else localStorage[NOTIPS]=1}
   else if(t.id==='ct'){S.ct=t.value;render(true)}
   else if(t.id==='yy'){S.y=t.value;S.ym='';render(true)}else if(t.id==='yw'){S.yw=t.value;render(true)}
