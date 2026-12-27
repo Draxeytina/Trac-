@@ -11,7 +11,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-u
 h1,h2,h3,.big,.num{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:600;line-height:1.1;margin:0}
 h2{font-size:22px;margin:28px 0 12px}h3{font-size:18px}
 p{margin:0 0 12px}small,.dim{color:var(--dim)}small{font-size:14px}
-main{max-width:760px;margin:0 auto;padding:16px 16px 110px}
+main{max-width:760px;margin:0 auto;padding:16px 16px 160px}
 .big{font-size:clamp(46px,14vw,76px);letter-spacing:-.02em}
 .neg{color:var(--red)}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -87,3 +87,12 @@ nav button{position:relative}.dot{position:absolute;top:4px;left:calc(50% + 9px)
 .hero.long .big{font-size:clamp(32px,10.4vw,60px)}.hero.long{background-size:64px;padding-bottom:62px}.hero.long .dim{padding-right:0}
 .brand{background:var(--navy);color:#fff;border:1px solid light-dark(#00033e,#30367c);border-radius:14px;padding:20px;margin-bottom:18px;display:flex;align-items:center;gap:16px}.brand h1{font-size:40px}
 .says h3{display:flex;align-items:center;gap:10px}.says h3::before{content:"";flex:none;width:40px;height:40px;border-radius:10px;background:#00033e url(icons/logo.svg) center/34px no-repeat;border:1px solid light-dark(#00033e,#30367c)}
+/* The chat button sits at the side of the page. Its window covers a phone and stands beside the page on a wide screen. */
+#chatb{position:fixed;z-index:4;right:max(12px,calc(50vw - 440px));bottom:calc(84px + env(safe-area-inset-bottom,0px));width:52px;height:52px;padding:0;display:grid;place-items:center;border-radius:26px;background:var(--btn);color:var(--btnink);border:2px solid var(--bg)}
+#chatb svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#chatb b{position:absolute;top:-6px;right:-4px;min-width:22px;padding:0 5px;border-radius:11px;background:var(--red);color:light-dark(#fff,#0b0d0f);font-size:12px;line-height:22px;text-align:center}
+#chat{position:fixed;inset:0 0 auto auto;margin:0;width:100%;height:100dvh;max-height:none;border-radius:0;z-index:8}#chat[open]{display:flex;flex-direction:column}
+.chh{padding:12px 16px;border-bottom:1px solid var(--line)}.chh h2{margin:0}#chl{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px 16px;align-content:start;gap:8px}#chl .day{margin:8px 0 0;text-align:center}#chl .cmt{justify-self:start;max-width:calc(100% - 32px);margin:0}#chl .cmt.mine{justify-self:end}#chl .cmt p{white-space:pre-line}#chat>.err{margin:0;padding:8px 16px 0}#chn{margin:0 16px 8px}
+.chf{padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);align-items:end}textarea{font:inherit;color:inherit;width:100%;min-height:46px;max-height:140px;field-sizing:content;resize:none;border:1px solid var(--soft);border-radius:8px;background:var(--panel);padding:10px 12px}
+@media(min-width:700px){#chat{width:360px;border-left:1px solid var(--line)}}
+@media(min-width:1000px){body:has(#chat[open]){padding-right:360px}body:has(#chat[open]) nav{right:360px;padding-inline:max(8px,calc(50vw - 560px))}}
+@media(min-width:1000px){body:has(#chat[open]) #toast{right:376px}}
