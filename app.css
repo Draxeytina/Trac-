@@ -74,3 +74,4 @@ dialog::backdrop{background:#000a}
 .thumbs:empty,#fscan:empty{display:none}
 .says{margin-top:16px;display:grid;gap:10px}.says p{margin:0}.says .link{text-align:left}
 .qa{border-bottom:1px solid var(--line)}.qa:last-child{border:0}.qa summary{cursor:pointer;font-weight:600;padding:12px 0}
+small.err:empty{display:none}summary{cursor:pointer;min-height:32px;font-size:15px}

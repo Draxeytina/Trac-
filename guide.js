@@ -131,11 +131,15 @@ const HELP = [
     ['What is a split bank?', 'An envelope for one purpose, such as tithe, savings or seeds. Each income is shared into them by your percentages. It is not an account at a real bank.'],
     ['How is income split?', 'Shares of “the full income” come off first. Shares of “what is left” come off what remains after that. The bank that keeps the rest gets everything else. Settings, Split banks, shows how 1,000 would be shared.'],
     ['Can I change the percentages later?', 'Yes, at any time, and also add or remove banks. New income follows the new percentages. Money already in the banks stays where it is until you choose to share it again.'],
+    ['Can I move money from one split bank to another?', 'Yes. On Home, tap “Move money between split banks”. The bank that gave the money then shows how much it is short and what it should hold by your percentages.'],
+    ['What can I do about a bank that is short?', 'Three things. Put the money back when you can. Change the percentages so that it fits how you really live. Or let it go, and the bank starts fresh with the next income.'],
     ['What is an invoice in the app?', 'For a bank such as tithe, each income makes a small invoice so you can see what is due. Paying from that bank settles the oldest one first.']]],
   ['charges', 'Accounts, wallets and charges', [
-    ['How do I add a bank account or wallet?', 'Settings, Where money is kept. Add each account, wallet or cash place, with what it charges.'],
+    ['How do I add a bank account or wallet?', 'Settings, Where money is kept. Add each account, wallet or cash place, with what it charges for a swipe, a withdrawal and a transfer.'],
+    ['Which kind of payment should I choose?', 'Choose Swipe when you pay by card in a shop, Transfer when you send money, and Cash withdrawal when you take cash out. Wallets say Pay a merchant, Send money and Cash out. The app then takes off the right charge.'],
     ['Why do charges matter so much?', 'Swiping, transferring and withdrawing can each cost a different amount for the same shopping. When your charges are filled in, the app takes them off and can tell you which way is cheapest.'],
-    ['What is IMTT?', 'A government tax on electronic transfers in Zimbabwe. The rate can change, so check it with your bank or wallet and enter it in the app yourself.'],
+    ['What is IMTT?', 'A government tax on electronic transfers in Zimbabwe. You enter the rate once, under Settings, Where money is kept, and the app adds it to transfers only. The rate can change, so check it with your bank or wallet.'],
+    ['How do I remove an account or wallet I no longer use?', 'Settings, Where money is kept. Tap it, then use the button at the end. Its money and past entries move to a place you choose, so nothing is lost.'],
     ['The app and my account do not agree.', 'Tap “Count the money” on Home and type what each place really holds. The app shows the difference and lets you record it as missing cash, or leave it until you find it. A charge that was not recorded is a common reason.']]],
   ['plans', 'Bills, pledges, goals and debts', [
     ['How do I see what I need for next week or next month?', 'Open Plans and tap “What we need”, or tap it on Home. Choose a number of weeks, a month or a date. It counts unpaid bills, pledges and debts, late ones included.'],
