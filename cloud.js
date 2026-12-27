@@ -266,5 +266,4 @@ const ready = (async () => {
 
 cloud.as = () => localStorage[AS] || ''; cloud.asDone = () => localStorage.removeItem(AS);
 cloud.use = async n => { await ready; return { db, assets, downloads, user: { id: async () => uid } }[n] };
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

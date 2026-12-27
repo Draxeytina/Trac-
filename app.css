@@ -111,6 +111,10 @@ nav .add{order:-1;margin-bottom:12px;justify-content:center}.nb{order:-2}
 }
 .brand{background:var(--navy);color:#fff;border:1px solid light-dark(#00033e,#30367c);border-radius:14px;padding:20px;margin-bottom:18px;display:flex;align-items:center;gap:16px}.brand h1{font-size:40px}
 .says h3{display:flex;align-items:center;gap:10px}.says h3::before{content:"";flex:none;width:40px;height:40px;border-radius:10px;background:#00033e url(icons/logo.svg) center/34px no-repeat;border:1px solid light-dark(#00033e,#30367c)}
+/* The new version card. It floats, so nothing moves under a finger when it appears. */
+#upd{position:fixed;z-index:6;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));max-width:520px;max-height:60vh;overflow-y:auto;margin:auto;display:grid;gap:10px;background:var(--panel);border:2px solid var(--ink);border-radius:14px;padding:16px;box-shadow:0 8px 28px #0006}#upd ul{margin:0;padding-left:20px}#upd p{margin:0}
+body:has(#nav[hidden]) #upd{bottom:16px}
+@media(min-width:1000px){#upd,body:has(#nav[hidden]) #upd{left:auto;right:24px;bottom:24px;width:400px}}
 /* The chat button sits at the side of the page. Its window covers a phone and stands beside the page on a wide screen. */
 #chatb{position:fixed;z-index:4;right:max(12px,calc(50vw - 440px));bottom:calc(84px + env(safe-area-inset-bottom,0px));width:52px;height:52px;padding:0;display:grid;place-items:center;border-radius:26px;background:var(--btn);color:var(--btnink);border:2px solid var(--bg)}
 #chatb svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#chatb b{position:absolute;top:-6px;right:-4px;min-width:22px;padding:0 5px;border-radius:11px;background:var(--red);color:light-dark(#fff,#0b0d0f);font-size:12px;line-height:22px;text-align:center}

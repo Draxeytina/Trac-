@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), plain = s => s.replace(/~/g, '');
 globalThis.window = {}; new Function('window', read('help.js'))(window);
 const { TOPICS } = window.HELP;
-const app = plain(read('app.js') + read('cloud.js')), js = read('app.js'), bad = [], seen = new Set();
+const app = plain(read('app.js') + read('cloud.js') + read('update.js')), js = read('app.js'), bad = [], seen = new Set();
 // Quoted words that are not in the app: Chrome's own menu, and the word the name comes from.
 const NOT_OURS = ['Add to Home screen', 'trace'];
 for (const [, , L] of TOPICS) for (const x of L) {

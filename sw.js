@@ -1,16 +1,20 @@
 /* Keeps the app itself on the phone, so it opens fast and without a connection. Family records are never kept here.
    VERSION is written by tools/stamp.mjs. Run that after changing any file, or phones keep the old copy. */
-const VERSION = 'e050802b13';
+const VERSION = '3cc11c8e3b';
 const NAME = 'family-app-', SHELL = NAME + VERSION, READER = 'family-reader-7.0.0';
-const FILES = ['./', 'app.css', 'theme.js', 'app.js', 'cloud.js', 'scan.js', 'guide.js', 'help.js', 'config.js', 'manifest.webmanifest', 'vendor/supabase.js',
+const FILES = ['./', 'app.css', 'theme.js', 'app.js', 'cloud.js', 'scan.js', 'guide.js', 'help.js', 'update.js', 'updates.json', 'config.js', 'manifest.webmanifest', 'vendor/supabase.js',
   'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-600-normal.woff2', 'fonts/inter-tight-latin-600-normal.woff2',
   'icons/icon-192.png', 'icons/logo.svg', 'icons/trail.svg', 'icons/badge-96.png'];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(SHELL);
   await c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })));
-  await self.skipWaiting();
 })()));
+/* A new version waits until the person taps Update now (update.js) or closes the app. */
+self.addEventListener('message', e => {
+  if (e.data === 'update') self.skipWaiting();
+  else if (e.data === 'updates') e.waitUntil(caches.open(SHELL).then(c => c.match('updates.json')).then(r => r.json()).catch(() => []).then(l => e.ports[0].postMessage(l)));
+});
 self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if ((k.startsWith(NAME) && k !== SHELL) || (k.startsWith('family-reader-') && k !== READER)) await caches.delete(k);
   await self.clients.claim();
