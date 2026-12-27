@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Family spending",
-  "short_name": "Spending",
-  "description": "Record family income and spending together.",
+  "name": "Trac€",
+  "short_name": "Trac€",
+  "description": "See where your money goes, alone or with your family.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

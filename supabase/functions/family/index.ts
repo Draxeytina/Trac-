@@ -1,5 +1,5 @@
-// Two jobs that must not run on a phone: making sign-ins from invitations, and sending
-// "who spent what" to the other phones in the same home.
+// The jobs that must not run on a phone: making and removing sign-ins, sending "who spent what"
+// to the other phones in the same home, and passing a gift and its thank-you between two homes.
 // It makes its own notification keys the first time it runs and keeps them in push_keys,
 // a table that only this function can read. No key has to be typed in anywhere.
 import { createClient } from "npm:@supabase/supabase-js@2.121.0";
@@ -100,15 +100,148 @@ async function join(body: { code?: string; email?: string; password?: string }) 
   }
 }
 
+type Phone = { endpoint: string; keys: { p256dh: string; auth: string } };
+async function send(subs: Phone[], text: string) {
+  const k = await signingKeys();
+  const vapidDetails = { subject: url, publicKey: k.public_key, privateKey: k.private_key };
+  let sent = 0;
+  await Promise.all(subs.map(async (s) => {
+    try {
+      await sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify({ text }), { vapidDetails, TTL: 86400, urgency: "high" });
+      sent++;
+    } catch (e) {
+      const status = (e as { statusCode?: number }).statusCode;
+      // The phone turned notifications off or removed the app.
+      if (status === 404 || status === 410) await admin.from("push_subs").delete().eq("endpoint", s.endpoint);
+      else console.error("not sent", status ?? (e as Error).message);
+    }
+  }));
+  return sent;
+}
+const phones = () => admin.from("push_subs").select("endpoint, keys, members!inner(home)");
+/* The record is already saved when this runs, so a phone that can't be told is not a failure. */
+async function tryTell(q: PromiseLike<{ data: unknown; error: unknown }>, text: string) {
+  try {
+    const { data, error } = await q;
+    if (error) throw error;
+    await send(data as Phone[], text);
+  } catch (e) { console.error("not told", (e as Error).message) }
+}
+
+const id = () => crypto.randomUUID().replaceAll("-", "");
+const line = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+async function write(home: string, path: string, data: unknown) {
+  const { error } = await admin.from("docs").upsert({ home, path, data }, { onConflict: "home,path" });
+  if (error) throw error;
+}
+const notice = (home: string, data: Record<string, unknown>) => write(home, "notices/" + id(), { at: new Date().toISOString(), ...data });
+
+/* A gift was sent outside the app. The proof is copied to the owner's home, which can't see anything else of the sender's. */
+async function support(me: Me, g: Record<string, unknown> = {}) {
+  const { data: own, error } = await admin.from("homes").select("id").eq("owner", true).maybeSingle();
+  if (error) throw error;
+  const amt = Math.round(Number(g.amt)), files = (Array.isArray(g.rc) ? g.rc : []).slice(0, 3) as { id: string; type: string }[];
+  const mine = new RegExp(`^${me.home}/[0-9a-f-]{36}\\.(jpg|png|webp|gif|heic|heif|pdf)$`);
+  if (!own || !(amt > 0 && amt < 1e9) || !files.length || files.some((f) => !mine.test(f?.id))) return reply({ problem: "Add the amount and the proof of payment." });
+  const { data: today, error: e1 } = await admin.from("docs").select("data").eq("home", own.id).eq("coll", "gifts").gt("updated_at", new Date(Date.now() - 864e5).toISOString());
+  if (e1) throw e1;
+  if (today.filter((d) => d.data.uid === me.id).length >= 5) return reply({ problem: "You have sent several today. Try again tomorrow." });
+
+  const gift = { at: new Date().toISOString(), uid: me.id, name: line(g.name, 60), amt, cur: line(g.cur, 4), way: line(g.way, 20), note: line(g.note, 400) };
+  const rc = files.map((f) => ({ id: f.id, type: line(f.type, 40) })), path = "gifts/" + id(), copies = [];
+  for (const f of rc) {
+    const to = `${own.id}/${crypto.randomUUID()}.${f.id.split(".").pop()}`;
+    const { error } = await admin.storage.from("receipts").copy(f.id, to);
+    if (error) throw error;
+    copies.push({ ...f, id: to });
+  }
+  if (me.home !== own.id) await write(me.home, path, { ...gift, rc });
+  await write(own.id, path, { ...gift, rc: copies, home: me.home });
+  const text = `${gift.name || "Someone"} sent ${gift.cur}${amt / 100} to support Trac€.`;
+  await notice(own.id, { kind: "support", title: "Someone supported Trac€", text, go: "sect:support" }).catch((e) => console.error(e.message));
+  await tryTell(phones().eq("members.home", own.id), text);
+  return reply({ ok: true });
+}
+
+/* Only the owner's home can thank, and only for a gift that was really sent. */
+async function thank(me: Me, body: { id?: string; text?: string; name?: string }) {
+  const { data: own } = await admin.from("homes").select("owner").eq("id", me.home).single();
+  const text = line(body.text, 400), from = line(body.name, 60), path = "gifts/" + String(body.id);
+  if (!own?.owner) return reply({ error: "Not allowed" }, 403);
+  const { data: row, error } = await admin.from("docs").select("data").eq("home", me.home).eq("path", path).maybeSingle();
+  if (error) throw error;
+  if (!row || !text) return reply({ problem: "This could not be found. Open the page again." });
+  if (row.data.thanks) return reply({ problem: "You have already sent a thank-you for this." });
+  const { data: to } = await admin.from("members").select("home").eq("user_id", row.data.uid).maybeSingle();
+  if (!to || to.home !== row.data.home) return reply({ problem: "This person no longer uses the app, so the thank-you can’t reach them." });
+  const title = from ? `Thank you from ${from}` : "Thank you for supporting Trac€";
+  await notice(to.home, { kind: "thanks", uid: row.data.uid, title, text, from });
+  await write(me.home, path, { ...row.data, thanks: text, from });
+  if (to.home !== me.home) {
+    const { data: theirs } = await admin.from("docs").select("data").eq("home", to.home).eq("path", path).maybeSingle();
+    if (theirs) await write(to.home, path, { ...theirs.data, thanks: text, from });
+  }
+  await tryTell(phones().eq("user_id", row.data.uid), `${title}: ${text}`);
+  return reply({ ok: true });
+}
+
+/* Removes the caller's sign-in. The last one out takes the whole home along. Everyone else keeps the records,
+   with the name of the person who left still on what they added. */
+async function leave(req: Request, last: boolean) {
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const { data } = token ? await admin.auth.getUser(token) : { data: null };
+  if (!data?.user) return reply({ error: "Not allowed" }, 403);
+  const me = await member(req);
+  // Without a home there is only the sign-in left, for example when an earlier try stopped halfway.
+  if (me) {
+    const { data: all, error } = await admin.from("members").select("user_id").eq("home", me.home);
+    if (error) throw error;
+    const alone = all.length === 1;
+    // What the person agreed to must still be what happens.
+    if (alone !== last) return reply({ problem: "Someone joined or left your home just now. Close this window, open it again and read it once more." });
+    if (alone) {
+      const { data: h, error } = await admin.from("homes").select("owner").eq("id", me.home).single();
+      if (error) throw error;
+      if (h.owner) return reply({ problem: "You run this copy of Trac€, so your account can’t be removed here." });
+      const box = admin.storage.from("receipts");
+      for (;;) {
+        const { data: files, error } = await box.list(me.home, { limit: 100 });
+        if (error) throw error;
+        if (!files.length) break;
+        const { data: gone, error: e2 } = await box.remove(files.map((f) => `${me.home}/${f.name}`));
+        if (e2) throw e2;
+        if (!gone.length) throw new Error("Receipts could not be removed");
+      }
+      const { error: e3 } = await admin.from("homes").delete().eq("id", me.home);
+      if (e3) throw e3;
+    } else {
+      const { data: people, error } = await admin.from("docs").select("path, data").eq("home", me.home).eq("coll", "people");
+      if (error) throw error;
+      for (const p of people.filter((p) => p.data.uid === me.id)) {
+        const { uid: _, seen: _s, ...rest } = p.data;
+        await write(me.home, p.path, rest);
+        await notice(me.home, { kind: "left", title: `${rest.name || "Someone"} left`, text: `${rest.name || "Someone"} removed their account. Everything they recorded is still here.` });
+      }
+    }
+  }
+  const { error } = await admin.auth.admin.deleteUser(data.user.id);
+  if (error) throw error;
+  return reply({ ok: true });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "Not allowed" }, 405);
   try {
     const body = await req.json().catch(() => ({}));
     if (body.op === "join") return await join(body);
+    if (body.op === "leave") return await leave(req, body.last === true);
 
     const me = await member(req);
     if (!me) return reply({ error: "Not allowed" }, 403);
+
+    if (body.op === "support") return await support(me, body.gift);
+    if (body.op === "thank") return await thank(me, body);
 
     if (body.op === "invite") {
       if (body.kind === "join") return reply({ code: await invite("join", me.home) });
@@ -144,24 +277,10 @@ Deno.serve(async (req) => {
     if (body.op === "tell" || body.op === "test") {
       const text = String(body.text ?? "").slice(0, 600);
       if (!text) return reply({ error: "Nothing to send" }, 400);
-      const q = admin.from("push_subs").select("endpoint, keys, members!inner(home)").eq("members.home", me.home);
+      const q = phones().eq("members.home", me.home);
       const { data: subs, error } = await (body.op === "test" ? q.eq("user_id", me.id) : q.neq("user_id", me.id));
       if (error) throw error;
-      const k = await signingKeys();
-      const vapidDetails = { subject: url, publicKey: k.public_key, privateKey: k.private_key };
-      let sent = 0;
-      await Promise.all(subs.map(async (s) => {
-        try {
-          await sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify({ text }), { vapidDetails, TTL: 86400, urgency: "high" });
-          sent++;
-        } catch (e) {
-          const status = (e as { statusCode?: number }).statusCode;
-          // The phone turned notifications off or removed the app.
-          if (status === 404 || status === 410) await admin.from("push_subs").delete().eq("endpoint", s.endpoint);
-          else console.error("not sent", status ?? (e as Error).message);
-        }
-      }));
-      return reply({ sent });
+      return reply({ sent: await send(subs, text) });
     }
     return reply({ error: "Unknown request" }, 400);
   } catch (e) {
