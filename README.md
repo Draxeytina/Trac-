@@ -27,7 +27,7 @@ The person who owns the Supabase project can open the whole database from the Su
 - The free plan makes no backups. Save a full copy now and then under Settings, Back up. It does not include receipt photos.
 - After changing any file, run `node tools/stamp.mjs` before you push. Without it, phones keep the old version.
 
-- Tips and help answers are in `guide.js`. The number on the page “Support Trac€” is in `config.js`. Take that line out to hide the page.
+- Tips are in `guide.js`. The instructions on the help page, and their search, are in `help.js`. When a button or a step in the app changes, change its instructions too, then run `node tools/check-help.mjs`. It lists every button name in the instructions that the app no longer has. The number on the page “Support Trac€” is in `config.js`. Take that line out to hide the page.
 - After changing `supabase/functions/family`, deploy it again. Pushing to GitHub does not do that.
 
 ## Parts made by others

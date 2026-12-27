@@ -1,4 +1,4 @@
-/* What Trac€ says: tips worked out from a person's own records, and the answers on the help page.
+/* What Trac€ says: tips worked out from a person's own records, and which help topic belongs to each page.
    No storage and no drawing happens here. app.js hands over its helpers in `k` and shows what comes back.
 
    How the tips are written: they look ahead, they are about this person's own figures, and they praise what
@@ -114,71 +114,7 @@ function tips(k) {
 }
 
 /* ---------- the help page: topics, each with questions and answers ---------- */
-const HELP = [
-  ['home', 'The Home page', [
-    ['What is the big amount at the top?', 'All the money you have recorded, in every bank and place together. Money set aside for goals is part of it. Money you expect but have not received is not.'],
-    ['Why is the same money shown twice?', '“Where the money is” tells you which pocket, account or wallet it sits in. “What it is for” tells you what it is meant for, such as tithe, savings or expenses. It is one amount seen from two sides, so both lists add up to the same total.'],
-    ['Where do the tips come from?', 'From your own records: your bills, pledges, goals, charges and past months. They are worked out in the app and are not sent to anyone. Tap “Next tip” for another, or “Got it” to put one away for two weeks. You can turn tips off at the bottom of this page.'],
-    ['What does “Has no place yet” mean?', 'You have money in your split banks, but the app does not know whether it is cash, in an account or in a wallet. Tap “Say where it is” and type what each place really holds.']]],
-  ['list', 'Adding income and spending', [
-    ['How do I record something?', 'Tap Add in the middle of the bar below. Choose Spent or Income, type the amount, say what it was, and save. For spending you also choose which split bank pays and where the money comes from.'],
-    ['Can the app read my receipt?', 'Yes. Add a photo of the receipt, then tap the button to read it. The reading happens on your phone and it can make mistakes, so check the amount before you save. The first time, it downloads about 5 MB.'],
-    ['I made a mistake. Can I change it?', 'Yes. Open Entries, tap the entry, change it and save, or delete it. The balances correct themselves.'],
-    ['What if a bank does not have enough?', 'A split bank can’t go below zero. The app offers to borrow the missing part from another bank and reminds you to put it back. Or record the income first.'],
-    ['Can I add entries without a connection?', 'You can open the app and look at everything. Saving needs a connection, and the app tells you when something was not saved.'],
-    ['Can I bring in old records?', 'Yes. Under Settings, Bring in past records, download the template, fill it in with Google Sheets or Excel, save it as CSV and import it. You check everything before it is saved, and you can undo it.']]],
-  ['split', 'Split banks', [
-    ['What is a split bank?', 'An envelope for one purpose, such as tithe, savings or seeds. Each income is shared into them by your percentages. It is not an account at a real bank.'],
-    ['How is income split?', 'Shares of “the full income” come off first. Shares of “what is left” come off what remains after that. The bank that keeps the rest gets everything else. Settings, Split banks, shows how 1,000 would be shared.'],
-    ['Can I change the percentages later?', 'Yes, at any time, and also add or remove banks. New income follows the new percentages. Money already in the banks stays where it is until you choose to share it again.'],
-    ['Can I move money from one split bank to another?', 'Yes. On Home, tap “Move money between split banks”. The bank that gave the money then shows how much it is short and what it should hold by your percentages.'],
-    ['What can I do about a bank that is short?', 'Three things. Put the money back when you can. Change the percentages so that it fits how you really live. Or let it go, and the bank starts fresh with the next income.'],
-    ['What is an invoice in the app?', 'For a bank such as tithe, each income makes a small invoice so you can see what is due. Paying from that bank settles the oldest one first.']]],
-  ['charges', 'Accounts, wallets and charges', [
-    ['How do I add a bank account or wallet?', 'Settings, Where money is kept. Add each account, wallet or cash place, with what it charges for a swipe, a withdrawal and a transfer.'],
-    ['Which kind of payment should I choose?', 'Choose Swipe when you pay by card in a shop, Transfer when you send money, and Cash withdrawal when you take cash out. Wallets say Pay a merchant, Send money and Cash out. The app then takes off the right charge.'],
-    ['Why do charges matter so much?', 'Swiping, transferring and withdrawing can each cost a different amount for the same shopping. When your charges are filled in, the app takes them off and can tell you which way is cheapest.'],
-    ['What is IMTT?', 'A government tax on electronic transfers in Zimbabwe. You enter the rate once, under Settings, Where money is kept, and the app adds it to transfers only. The rate can change, so check it with your bank or wallet.'],
-    ['How do I remove an account or wallet I no longer use?', 'Settings, Where money is kept. Tap it, then use the button at the end. Its money and past entries move to a place you choose, so nothing is lost.'],
-    ['The app and my account do not agree.', 'Tap “Count the money” on Home and type what each place really holds. The app shows the difference and lets you record it as missing cash, or leave it until you find it. A charge that was not recorded is a common reason.']]],
-  ['plans', 'Bills, pledges, goals and debts', [
-    ['How do I see what I need for next week or next month?', 'Open Plans and tap “What we need”, or tap it on Home. Choose a number of weeks, a month or a date. It counts unpaid bills, pledges and debts, late ones included.'],
-    ['What is “Income coming”?', 'Money you expect, such as a salary or a customer who will pay. It stays out of your banks until you mark it as received, so you never plan with money you don’t have.'],
-    ['How do goals work?', 'Say what you want, what it costs and by when. The app tells you how much to put in each month, and keeps that money apart until you buy it.'],
-    ['Is borrowed money counted as income?', 'No. Money you borrow or lend, and paying it back, is kept under Debts. It is not split and not counted as earnings or spending.'],
-    ['What are Assets?', 'Things you bought and kept, with the receipt, serial number and guarantee. If something breaks, you can send all of it to the shop from there.']]],
-  ['year', 'The year and the budget', [
-    ['How do I make a budget?', 'Open Year, then Budget. It starts from your own monthly averages. Change what will be different and save.'],
-    ['Can I see one month or one person?', 'Yes. On Year, tap a month in the chart. If you share the app, choose a person at the top.'],
-    ['Can I use the figures somewhere else?', 'Yes. Settings, Back up, downloads all entries as a file that opens in Google Sheets or Excel.']]],
-  ['family', 'Family and privacy', [
-    ['How do I add a family member?', 'Settings, People and money sign, Add a family member. Type their name and send them the link. It works once, for one week. They choose their own email and password.'],
-    ['Who can see my records?', 'You and the people you invited into your home in the app. Other people who use Trac€ can’t see them. The person who runs this copy of Trac€ looks after the database, so they are technically able to open it, as with any online service.'],
-    ['Does Trac€ have my bank password or PIN?', 'No, and it never asks. Trac€ is a record book. It is not connected to your bank or wallet and it can’t move real money. If anyone asks for your PIN in the name of Trac€, do not give it.'],
-    ['How do I remove my account?', 'Settings, This phone, Remove my account. If others share your home, the records stay with them and only your sign-in is deleted. If you are the only one, everything is deleted for good, so save a full copy first if you may want it.'],
-    ['Can I use it on my own?', 'Yes. During setup choose “Just me”. You can add someone later.']]],
-  ['together', 'Doing it together', [
-    ['Where do I see what the others did?', 'Tap the bell at the top of Home. It lists new entries, comments, day plans, locks and requests. A number on the bell counts what is new. To hear about them while the app is closed, turn on notifications under Settings, This phone.'],
-    ['How do I comment on something?', 'Open the spending, income, bill, pledge, goal, debt or day plan. The comments are at the end of the window. The others get a notification and can answer there, or tap Like.'],
-    ['What does locking money do?', 'A locked split bank must keep at least the amount you set. To go below that, someone asks for an amount and another person in your home has to allow it. Tap a split bank on Home, then “Lock money in this bank”.'],
-    ['How do I use locked money?', 'Tap the split bank and choose “Ask to use some”, or record the payment and tap the button that asks. Once the other person allows it, record the payment as usual. The permission covers that amount only.'],
-    ['Who can change a lock?', 'Anyone can raise it. To lower it or take it off, another person has to agree. A lock needs two people who have both signed in. If only one is left, the lock holds nothing back.'],
-    ['Does a lock stop money at my real bank?', 'No. It is an agreement inside Trac€. It can’t hold money in your account or wallet.'],
-    ['What is a plan for the day?', 'A short list of what you expect to spend. The others see it and can like it or comment. No money moves until you tap a line and record it, and then the plan shows what you really spent.']]],
-  ['phone', 'Your phone', [
-    ['How do I install it?', 'Open the app in Chrome, then Settings, This phone. If there is no install button, open Chrome’s menu with the three dots and choose “Add to Home screen”.'],
-    ['How do I get notifications?', 'Settings, This phone, Turn on notifications, on each phone. Then send a test to see that it works.'],
-    ['I forgot my password.', 'Ask someone in your home to open Settings, People, and send you a link for a new password. If you use the app alone, ask the person who invited you.'],
-    ['I have a new phone.', 'Open the same address on it and sign in with your email and password. Your records are kept online. Sign out on the old phone.'],
-    ['Should I save a copy?', 'Yes, once a month, under Settings, Back up. It holds everything except the receipt photos.']]],
-  ['about', 'About Trac€', [
-    ['Why is it called Trac€?', 'It comes from “trace”, because it traces where your money goes. The € is part of the name. It does not mean that the app counts in euros.'],
-    ['Which currencies can I use?', 'One for now. You choose its sign under Settings, People and money sign, and every amount is in that currency. More currencies are on the way. Until then, change other money into your main currency before you type it in.'],
-    ['Does changing the money sign convert my amounts?', 'No. It only changes the sign in front of them.'],
-    ['Does it cost anything?', 'No. If it helps you, you can support the developer under Settings, Support Trac€. Nothing in the app is locked if you don’t.'],
-    ['Is this financial advice?', 'No. The tips are reminders and arithmetic from your own records. Big decisions deserve a conversation with someone you trust.']]],
-];
-/* Which topic opens from each page. */
-const TOPIC = { home: 'home', list: 'list', plans: 'plans', need: 'plans', year: 'year', split: 'split', kept: 'charges', people: 'family', news: 'together', phone: 'phone', import: 'list' };
-return { tips, HELP, TOPIC };
+/* Which help topic opens from each page. The answers are in help.js. */
+const TOPIC = { home: 'home', list: 'list', cal: 'plans', need: 'plans', debt: 'debts', pledge: 'giving', goal: 'giving', own: 'assets', day: 'day', look: 'phone', year: 'year', split: 'split', kept: 'charges', cats: 'cats', people: 'together', news: 'together', phone: 'phone', import: 'data', back: 'data', reset: 'data', support: 'about' };
+return { tips, TOPIC };
 })();
