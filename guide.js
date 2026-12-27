@@ -114,7 +114,18 @@ function tips(k) {
 }
 
 /* ---------- the help page: topics, each with questions and answers ---------- */
+/* Asked during setup and again later, so these stand under two topics. */
+const BILLS_Q = ['Where do I put recurring expenses, such as rent?', 'During setup, under “Which bills come back?”. Later, open Plans and choose “Add a bill”. Give the amount, the next date and how often it comes back. If this month’s is still unpaid, use its date, and it shows as due or late. No money leaves your banks until you record the payment.'];
+const PLEDGE_Q = ['I have pledges I haven’t fulfilled. How do I add them?', 'Add each one under “Debts, pledges and goals” during setup, or later under Plans. For a fixed total, enter the whole pledge and what you have already given, and the app follows the rest. For one that repeats, choose the first date you have not given for yet, and the missed ones show as late. No money leaves your banks until you tap the pledge and record what you give.'];
 const HELP = [
+  ['start', 'Setting up', [
+    ['I received income before I started. How do I add it?', 'Under “How much do you have now?”, type only what you still have today, in each place where you keep it. Then choose to share it by your percentages. It is split just like new income, tithe included. If you have already tithed or split it, choose to type each bank, and enter what is left in each one.'],
+    ['Can that earlier income show with its own date?', 'Yes. Leave that money out of “How much do you have now?”. When the setup is finished, record it with Add as income on the date you received it, then record what you have already spent from it. Choose one way or the other, because doing both counts the money twice.'],
+    PLEDGE_Q,
+    BILLS_Q,
+    ['Why is there already a cash place for each person?', 'The app makes one from each name you type, plus “Cash at home”, so it can tell whose cash is whose. They show where the money really is, not who owns it. Tap one to rename or remove it, and add your bank accounts and wallets beside them.'],
+    ['I borrowed or lent money before I started. How do I add it?', 'Under “Debts, pledges and goals”, add who it is, the full amount and what has been paid back so far. Leave the bank on “None”, because that money is already part of what you counted.'],
+    ['What if I make a mistake or don’t know an amount yet?', 'Carry on. Back takes you to the step before, and what you saved stays. After the setup, Settings holds your banks, places, categories and names, Plans holds bills, pledges, goals and debts, and “Count the money” on Home corrects what you have.']]],
   ['home', 'The Home page', [
     ['What is the big amount at the top?', 'All the money you have recorded, in every bank and place together. Money set aside for goals is part of it. Money you expect but have not received is not.'],
     ['Why is the same money shown twice?', '“Where the money is” tells you which pocket, account or wallet it sits in. “What it is for” tells you what it is meant for, such as tithe, savings or expenses. It is one amount seen from two sides, so both lists add up to the same total.'],
@@ -142,6 +153,8 @@ const HELP = [
     ['How do I remove an account or wallet I no longer use?', 'Settings, Where money is kept. Tap it, then use the button at the end. Its money and past entries move to a place you choose, so nothing is lost.'],
     ['The app and my account do not agree.', 'Tap “Count the money” on Home and type what each place really holds. The app shows the difference and lets you record it as missing cash, or leave it until you find it. A charge that was not recorded is a common reason.']]],
   ['plans', 'Bills, pledges, goals and debts', [
+    BILLS_Q,
+    PLEDGE_Q,
     ['How do I see what I need for next week or next month?', 'Open Plans and tap “What we need”, or tap it on Home. Choose a number of weeks, a month or a date. It counts unpaid bills, pledges and debts, late ones included.'],
     ['What is “Income coming”?', 'Money you expect, such as a salary or a customer who will pay. It stays out of your banks until you mark it as received, so you never plan with money you don’t have.'],
     ['How do goals work?', 'Say what you want, what it costs and by when. The app tells you how much to put in each month, and keeps that money apart until you buy it.'],

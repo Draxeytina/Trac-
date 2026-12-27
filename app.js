@@ -494,10 +494,11 @@ const SETS=[
 const byAt=(a,b)=>a.at<b.at?1:-1,giftsIn=()=>S.gifts.filter(g=>g.home).sort(byAt),giftsOut=()=>S.gifts.filter(g=>g.uid===S.uid).sort(byAt);
 const qaRow=([q,a],open)=>`<details class="qa" ${open===true?'open':''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`;
 function qaList(){const q=low(S.hq);if(!q)return TRACE.HELP.find(h=>h[0]===S.hg)[2].map(qaRow).join('');
-  const w=q.split(/\s+/),l=TRACE.HELP.flatMap(h=>h[2]).filter(x=>{const t=x.join(' ').toLowerCase();return w.every(y=>t.includes(y))});
+  const w=q.split(/\s+/),l=[...new Set(TRACE.HELP.flatMap(h=>h[2]))].filter(x=>{const t=x.join(' ').toLowerCase();return w.every(y=>t.includes(y))});
   return l.length?l.map(x=>qaRow(x,l.length<4)).join(''):'<p class="dim">No answer has those words. Try one simple word, such as “goal” or “charge”.</p>'}
+const qaBox=()=>`<input id="hq" type="search" placeholder="Search for an answer" aria-label="Search for an answer" value="${esc(S.hq||'')}"><label id="hg_l" ${S.hq?'hidden':''}>Topic<select id="hg">${opts(TRACE.HELP.map(h=>[h[0],h[1]]),S.hg)}</select></label><div id="qa" class="panel">${qaList()}</div>`;
 const SETV={
-  help:()=>{S.hg??='about';return`<input id="hq" type="search" placeholder="Search for an answer" aria-label="Search for an answer" value="${esc(S.hq||'')}"><label id="hg_l" ${S.hq?'hidden':''}>Topic<select id="hg">${opts(TRACE.HELP.map(h=>[h[0],h[1]]),S.hg)}</select></label><div id="qa" class="panel">${qaList()}</div>
+  help:()=>{S.hg??='about';return qaBox()+`
   <label class="ck"><input type="checkbox" id="htips" ${localStorage[NOTIPS]?'':'checked'}>Show tips on Home on this phone</label>`},
   support:()=>{const c=FAMILY.support,I=cloud.owner?giftsIn():[],O=giftsOut();return`<div class="panel stackf"><p style="margin:0">Trac€ is free, and one person builds it. If it helped you find even one lost dollar, you can send something back. Any amount keeps it going, and nothing is locked if you don’t.</p>
     <div><small>${esc(c.ways.join(' or '))}</small><div class="big" style="font-size:36px">${esc(c.number)}</div></div><button data-act="copynum">Copy the number</button><p class="dim" style="margin:0">Send it in your ${esc(c.ways.join(' or '))} app, and check the name before you confirm. Trac€ can’t take the money for you and never asks for your PIN.</p>
@@ -637,7 +638,7 @@ async function saveMoney(){const P=readIn('o'),B=readIn('m'),t=total(P),some=o=>
   if(t)await setTx('open',{kind:'move',date:today(),amt:0,desc:'Starting money',how:val('m_how'),who:myId(),by:myId(),at:opening()?.at||new Date().toISOString(),rc:[],split:some(B),ch:some(P)});else if(opening())await rmTx(['open'])}
 function wizard(){
   const solo=S.set.setup==='money'&&!S.set.guide,i=Math.max(0,STEPS.findIndex(s=>s[0]===S.set.setup)),[k,title,intro,tip,body]=STEPS[i],last=solo||i===STEPS.length-1;
-  return`${solo?'':`<p class="dim" style="margin:0 0 8px">Setting up, step ${i+1} of ${STEPS.length}</p><div class="bar" style="background:var(--line);margin-bottom:18px"><i style="width:${(i+1)/STEPS.length*100}%"></i></div>`}<h1 class="t">${title}</h1><p>${intro}</p><details class="tip" open><summary>Tip</summary>${tip}</details><div class="stackf">${body()}</div>
+  return`${solo?'':`<p class="dim" style="margin:0 0 8px">Setting up, step ${i+1} of ${STEPS.length}</p><div class="bar" style="background:var(--line);margin-bottom:18px"><i style="width:${(i+1)/STEPS.length*100}%"></i></div>`}<h1 class="t">${title}</h1><p>${intro}</p><details class="tip" open><summary>Tip</summary>${tip}</details><p style="margin:-8px 0 8px"><button class="link" data-act="wizhelp">Questions about setting up?</button></p><div class="stackf">${body()}</div>
   ${solo||!i?`<p class="dim" style="margin:20px 0 0">Changed your mind? <button class="link" data-act="undo">Bring back what was here before</button></p>`:''}
   <div class="wfoot"><p id="werr" class="err" hidden></p><div class="row">${!solo&&i?`<button data-act="wback">Back</button>`:''}<button class="pri" data-act="wnext">${last?'Finish':'Next'}</button></div></div>`}
 /* The next step can show before the store has confirmed it, so nothing is redrawn over what is already being typed there. */
@@ -863,6 +864,8 @@ WIN.ownEd=(id,tx)=>{const p=id?S.plans.find(p=>p.id===id):{},t=tx&&all().find(t=
   S.own={id,rc:[...(d.rc||[])],tx:p.tx||tx||''};
   show(id?'Change asset':'Add an asset',`${shots('Receipt, guarantee card, or a photo of the item')}${fi('x_name','What is it?',d.name||'','placeholder="Samsung fridge"')}<div class="row">${fi('x_amt','Price',d.amt?d.amt/100:'',DEC)}${fi('x_date','Date bought',d.date||'','type="date"')}</div>${fi('x_place','Shop or seller',d.place||'')}${fi('x_tel','Shop’s phone number or address',d.tel||'')}
   <div class="row">${fi('x_rno','Receipt number',d.rno||S.no||'')}${fi('x_serial','Serial number or IMEI',d.serial||'')}</div>${fs('x_gu','How long is the guarantee?',GU,d.gu||(d.until?'d':''))}${fi('x_until','Guarantee ends on',d.until||'','type="date"')}${fi('x_note','Notes, such as what the guarantee covers',d.note||'')}${ERR}<button class="pri" id="fsave" data-act="saveown" data-id="${esc(id||'')}">Save</button>${S.own.tx||id?'':'<small>This does not take money from your banks. To record the payment too, use Add and tick “Keep it as an asset”.</small>'}${id?delBtn('rmown',id,'Delete this asset'):''}`);S.no='';thumbs()};
+/* During setup the pages behind Settings are not there yet, so the answers open in a window over the step. */
+WIN.help=()=>show('Help and questions',qaBox());
 WIN.give=()=>{const c=FAMILY.support;S.own={rc:[],give:true};
   show('I have sent something',`<p style="margin:0">Thank you! Add the message or a screenshot that shows the payment, so it can be found and thanked properly.</p>${fi('x_name','Your name',me()?.name||'','maxlength="60"')}<div class="row">${fi('x_amt','Amount',"",DEC)}${fs('x_way','Sent with',c.ways.map(w=>[w,w]),c.ways[0])}</div>${shots('Proof of payment')}${fi('x_note','A message (if you like)','','maxlength="400"')}
   <p class="note">Only the developer sees this: your name, the amount, the proof and your message. None of your money records are shared.</p>${ERR}<button class="pri" id="fsave" data-act="dogive">Send it</button>`)};
@@ -1053,6 +1056,7 @@ const act={
   tipgo:e=>{const t=tipList().find(t=>t.key===e.id);for(const[a,v,id]of t?.go||[])act[a]({v,id})},tipnext:()=>{S.ti=(S.ti||0)+1;render(true)},
   tipok:e=>{localStorage[HID]=JSON.stringify({...tipsHid(),[e.id]:addDays(today(),14)});S.ti=0;render(true)},
   help:e=>{S.hb={tab:S.tab,sp:S.sp,pv:S.pv};S.hq='';S.hg=TRACE.TOPIC[e.v]||'about';S.tab='set';S.sp='help';S.dirty=false;scrollTo(0,0);render(true)},
+  wizhelp:()=>{S.hq='';S.hg='start';win('help')},
   hback:()=>{Object.assign(S,S.hb);S.hb=null;scrollTo(0,0);render(true)},
   copynum:async(e,b)=>{try{await navigator.clipboard.writeText(FAMILY.support.number);b.textContent='Copied'}catch{toast('Press and hold the number to copy it.')}},
   give:()=>win('give'),
@@ -1238,7 +1242,7 @@ async function start(){
     render(!once&&ready());
     if(ready())once=true;
     if(toNews&&ready()&&me()&&!s.metadata.fromCache){toNews=false;if(!S.set.setup)act.news()}
-    if(!s.metadata.fromCache){if(ready())hear();gate()}};
+    if(!s.metadata.fromCache){if(ready()&&S.people.length)hear();gate()}};
   const bad=e=>{clearTimeout(timer);S.err='The connection to your records stopped. Close this page and open it again.';if(ready())toast(S.err);else render()};
   const docs=s=>s.docs.map(d=>({...d.data(),id:d.id}));
   db.doc('settings/main').onSnapshot(s=>{if(s.exists)put('set',s.data());else if(!s.metadata.fromCache)S.set=false;got(s)},bad);
