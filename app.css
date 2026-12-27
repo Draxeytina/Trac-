@@ -118,5 +118,6 @@ nav .add{order:-1;margin-bottom:12px;justify-content:center}.nb{order:-2}
 .chh{padding:12px 16px;border-bottom:1px solid var(--line)}.chh h2{margin:0}#chl{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px 16px;align-content:start;gap:8px}#chl .day{margin:8px 0 0;text-align:center}#chl .cmt{justify-self:start;max-width:calc(100% - 32px);margin:0}#chl .cmt.mine{justify-self:end}#chl .cmt p{white-space:pre-line}#chat>.err{margin:0;padding:8px 16px 0}#chn{margin:0 16px 8px}
 .chf{padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);align-items:end}textarea{font:inherit;color:inherit;width:100%;min-height:46px;max-height:140px;field-sizing:content;resize:none;border:1px solid var(--soft);border-radius:8px;background:var(--panel);padding:10px 12px}
 @media(min-width:700px){#chat{width:360px;border-left:1px solid var(--line)}}
-@media(min-width:1000px){body:has(#chat[open]){padding-right:360px}body:has(#chat[open]) nav{right:360px;padding-inline:max(8px,calc(50vw - 560px))}}
-@media(min-width:1000px){body:has(#chat[open]) #toast{right:376px}}
+@media(min-width:1000px){#chatb{right:24px;bottom:24px}body:has(#nav:not([hidden])) main{padding-bottom:96px}body:has(#chat[open]){padding-right:360px}body:has(#chat[open]) #toast{right:392px}}
+/* With the menu on one side and the chat on the other, two columns only fit on a very wide screen. */
+@media(min-width:1000px) and (max-width:1399px){body:has(#chat[open]) .two{grid-template-columns:minmax(0,1fr)}body:has(#chat[open]) .setw{grid-template-columns:minmax(0,1fr)}body:has(#chat[open]) .setw.on .smenu{display:none}body:has(#chat[open]) .tomenu{display:block}}
