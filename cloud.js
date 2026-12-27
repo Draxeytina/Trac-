@@ -2,7 +2,7 @@
    The app in app.js only talks to window.cloud, so it never needs to know where things are stored. */
 {
 const conf = window.FAMILY, $ = i => document.getElementById(i);
-const WATCHED = ['settings', 'people', 'tx', 'history', 'budgets', 'plans'];
+const WATCHED = ['settings', 'people', 'tx', 'history', 'budgets', 'plans', 'talk', 'locks', 'asks', 'days', 'notices'];
 const PAGE = 500, ME = 'family-me', HOME = 'family-home', AS = 'family-as';
 const sb = window.supabase.createClient(conf.url, conf.key, { auth: { storageKey: 'family-auth', detectSessionInUrl: false } });
 const cloud = window.cloud = { late: false, onlate: null };

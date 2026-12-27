@@ -7,7 +7,8 @@ const MON='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const INCATS=[{id:'work',name:'Work and business'},{id:'side',name:'Side income'},{id:'gift',name:'Gift'},{id:'oneoff',name:'One-off, such as a sale'}];
 const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>iso(new Date());
 const S={set:null,people:null,tx:null,hist:null,bud:null,plans:null,uid:null,tab:'home',late:false,err:'',
-  f:{q:'',who:'',bank:'',cat:'',m:'',miss:false,n:80},y:null,ym:'',yw:'',plan:'look',by:null,per:'y',sp:'',nd:'w1',nx:false,pv:'cal',cm:'',cd:'',ct:'',dirty:false,form:null,imps:[],imp:null,dl:null,ref:null};
+  f:{q:'',who:'',bank:'',cat:'',m:'',miss:false,n:80},y:null,ym:'',yw:'',plan:'look',by:null,per:'y',sp:'',nd:'w1',nx:false,pv:'cal',cm:'',cd:'',ct:'',dirty:false,form:null,imps:[],imp:null,dl:null,ref:null,
+  talk:[],locks:[],asks:[],days:[],notices:[]};
 let db=null,assets=null,dl=null,known=null,N=null;
 const put=(k,v)=>{S[k]=v;N=null};
 
@@ -88,7 +89,7 @@ function wherePanel(){
   const P=pbal(),u=loose(),l=places(),can=sum(l,a=>usable(a,P[a.id]))+Math.max(0,u),grp=Object.keys(PT).map(k=>[k,l.filter(a=>a.type===k)]).filter(x=>x[1].length);
   return`<h2>Where the money is</h2>${u?`<div class="due"><div class="row"><div><small>${u>0?'Has no place yet':'Places hold more than the split banks, by'}</small><div class="num">${esc(money(Math.abs(u)))}</div></div><button class="fit" data-act="count">${u>0?'Say where it is':'Check it'}</button></div></div>`:''}
   <div class="strips">${grp.map(([k,x])=>x.map(a=>{const b=P[a.id],c=usable(a,b);return`<button class="strip" data-act="acc" data-id="${esc(a.id)}"><span>${esc(a.name)}</span>${M(b)}${k==='cash'?'':`<small>${PT[k]}${c<b?` · You can use ${esc(money(c))} after the charge`:''}</small>`}</button>`}).join('')).join('')}</div>
-  <div class="split" style="background:var(--panel);margin-top:2px">${grp.map(([k,x])=>`<div><small>${{cash:'All cash',bank:'All in bank accounts',wallet:'All in wallets'}[k]}</small>${M(sum(x,a=>P[a.id]))}</div>`).join('')}<div><b>You can really spend</b>${M(can)}</div></div>
+  <div class="split" style="background:var(--panel);margin-top:2px">${grp.map(([k,x])=>`<div><small>${{cash:'All cash',bank:'All in bank accounts',wallet:'All in wallets'}[k]}</small>${M(sum(x,a=>P[a.id]))}</div>`).join('')}<div><b>You can really spend</b>${M(can)}</div>${held(balances())?`<div><small>Locked, part of the money above</small>${M(held(balances()))}</div>`:''}</div>
   <div class="wrap" style="margin-top:12px"><button data-act="xfer">Move money</button><button data-act="count">Count the money</button></div>`}
 
 /* ---------- dates, debts and plans ---------- */
@@ -141,7 +142,7 @@ const expInc=()=>S.bud[today().slice(0,4)]?.income||base(String(+today().slice(0
 
 /* ---------- views ---------- */
 const ICON={home:'M3 11l9-7 9 7v9H3zM10 20v-6h4v6',list:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',add:'M12 5v14M5 12h14',plans:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',year:'M4 20V10M10 20V4M16 20v-7M21 20H3',set:'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6'};
-function nav(){$('nav').hidden=false;$('nav').innerHTML=[['home','Home'],['list','Entries'],['add','Add'],['plans','Plans'],['year','Year'],['set','Settings']].map(([k,n])=>`<button ${k==='add'?'class="add" data-act="add"':`data-act="tab" data-v="${k}" ${S.tab===k?'aria-current="page"':''}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${n}</button>`).join('')}
+function nav(){$('nav').hidden=false;$('nav').innerHTML=[['home','Home'],['list','Entries'],['add','Add'],['plans','Plans'],['year','Year'],['set','Settings']].map(([k,n])=>`<button ${k==='add'?'class="add" data-act="add"':`data-act="tab" data-v="${k}" ${S.tab===k?'aria-current="page"':''}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${n}${k==='home'&&S.tab!=='home'&&S.tab!=='news'&&unread()?'<b class="dot" aria-label="New notifications"></b>':''}</button>`).join('')}
 function render(force){
   if(S.set===false){if(!S.fresh){S.fresh=true;$('nav').hidden=true;$('app').innerHTML=fresh()}return}
   if(!ready()){
@@ -152,7 +153,7 @@ function render(force){
   nav();
   if(!force&&S.dirty&&(S.tab==='set'||S.tab==='year'))return;
   if(!force&&$('app').contains(document.activeElement)&&/INPUT|SELECT/.test(document.activeElement.tagName))return;
-  $('app').innerHTML=voice((S.late?'<p class="err">No connection. You can look, but new entries can’t be saved until it is back.</p>':'')+({home,list,plans,year,set}[S.tab])());
+  $('app').innerHTML=voice((S.late?'<p class="err">No connection. You can look, but new entries can’t be saved until it is back.</p>':'')+({home,list,plans,year,set,news}[S.tab])());
   if(S.tab==='year'&&S.plan==='budget')budSum();
 }
 const TYPE={in:'Income',out:'Spent',move:'Between banks',skip:'Moved, not counted',borrow:'Between banks',repay:'Between banks',goal:'Between banks',debt:'Moved, borrowed or lent',pay:'Moved, debt payment',xfer:'Moved, between places',count:'Moved, money counted'};
@@ -161,7 +162,7 @@ const what=t=>t.kind==='debt'?(t.debt.dir==='owe'?'Borrowed, to return':'Lent, t
 function entry(t){
   const out=t.kind==='out',b=out?bank(t.bank)?.name:'',c=catName(t);
   const bits=[out?[b,c].filter(Boolean).join(', '):t.kind==='in'?c:what(t),t.place,place(t.acc)?.name,many()&&person(t.who)].filter(Boolean);
-  return`<button class="strip" data-act="open" data-id="${esc(t.id)}"><span>${esc(t.desc||c||b)}</span>${t.kind==='move'||t.kind==='count'?'':`<span class="num">${sign(t)}${esc(money(t.amt))}</span>`}<small>${esc(bits.join(' · '))}${t.loan?' · Part borrowed from another bank':''}${t.fee?' · Charge '+esc(money(t.fee)):''}${t.rc?.length?' · Receipt attached':''}${needs(t)?' · <span class="err">Receipt missing</span>':''}</small></button>`}
+  return`<button class="strip" data-act="open" data-id="${esc(t.id)}"><span>${esc(t.desc||c||b)}</span>${t.kind==='move'||t.kind==='count'?'':`<span class="num">${sign(t)}${esc(money(t.amt))}</span>`}<small>${esc(bits.join(' · '))}${t.loan?' · Part borrowed from another bank':''}${t.fee?' · Charge '+esc(money(t.fee)):''}${t.rc?.length?' · Receipt attached':''}${needs(t)?' · <span class="err">Receipt missing</span>':''}${saidN('tx:'+t.id)}</small></button>`}
 const needs=t=>!t.hist&&!t.feeOf&&!t.count&&t.kind==='out'&&bank(t.bank)?.rcp&&!t.rc?.length;
 const evRow=(e,edit)=>`<button class="strip" data-act="ev" data-v="${esc(e.type)}" data-id="${esc(e.id)}" data-d="${e.date}" data-amt="${e.amt}" ${e.paid?'disabled':''}><span>${esc(e.name)}</span><span class="num">${e.inn?'+':''}${esc(money(e.amt))}</span><small class="${!e.paid&&e.date<today()?'err':''}">${e.paid?'Done, '+esc(nice(e.date)):esc(e.type==='inc'?when(e.date).replace('Due','Expected'):when(e.date))}${e.who&&S.people.length>1?' · '+esc(person(e.who)):''}${e.bank?' · '+esc(bank(e.bank).name):''}</small></button>`;
 const pct=x=>x>0&&x<1?'<1%':Math.round(x)+'%';
@@ -170,19 +171,19 @@ function home(){
   const B=balances(),tot=Object.values(B).reduce((a,b)=>a+b,0),max=Math.max(1,...banks().map(b=>Math.abs(B[b.id]))),d=today(),m=d.slice(0,7);
   const w=new Date();w.setDate(w.getDate()-(w.getDay()+6)%7);const ws=iso(w);
   const outs=all().filter(t=>t.kind==='out'),mo=outs.filter(t=>t.date.slice(0,7)===m),bud=S.bud[d.slice(0,4)],bt=bud?Object.values(bud.cats||{}).reduce((a,b)=>a+b,0):0,mm=sum(mo.filter(isExp));
-  const mine=me(),fresh=mine?S.tx.filter(t=>t.by!==mine.id&&t.at>(mine.seen||'')).map(norm).sort((a,b)=>a.at<b.at?1:-1):[];
   const inGoals=sum(Object.entries(B).filter(([k])=>k.startsWith('g:')),x=>x[1]),D=debts(),owe=sum(D.filter(x=>x.d.dir==='owe'),x=>x.left),owed=sum(D.filter(x=>x.d.dir==='owed'),x=>x.left);
-  let h=`<p class="dim" style="margin:8px 0 0">All ~our~ money</p><h1 class="big ${tot<0?'neg':''}">${esc(money(tot))}</h1>${inGoals||owe?`<p class="dim" style="margin:6px 0 0">${[inGoals&&`${money(inGoals)} of it is set aside for goals`,owe&&`you owe ${money(owe)} to others`].filter(Boolean).map(esc).join(', and ').replace(/^y/,'Y')}.</p>`:''}`;
-  if(fresh.length)h+=`<h2>New since you last looked</h2><div class="strips">${fresh.slice(0,6).map(entry).join('')}</div><button data-act="seen" style="margin-top:10px">Mark ${fresh.length===1?'it':'all '+fresh.length} as seen</button>`;
+  let h=`<div class="row"><p class="dim" style="margin:8px 0 0">All ~our~ money</p>${bell()}</div><h1 class="big ${tot<0?'neg':''}">${esc(money(tot))}</h1>${inGoals||owe?`<p class="dim" style="margin:6px 0 0">${[inGoals&&`${money(inGoals)} of it is set aside for goals`,owe&&`you owe ${money(owe)} to others`].filter(Boolean).map(esc).join(', and ').replace(/^y/,'Y')}.</p>`:''}`;
+  for(const a of toAnswer())h+=`<div class="due"><div class="row"><span>${esc(person(a.by))} ${esc(askText(a))}</span><button class="fit" data-act="news">Answer</button></div></div>`;
   for(const b of banks().filter(b=>B[b.id]<0))h+=`<div class="due"><div class="row"><div><small>${esc(b.name)} is below zero</small><div class="num">${esc(money(B[b.id]))}</div></div><button class="fit" data-act="cover" data-id="${esc(b.id)}">Fix this</button></div></div>`;
   for(const b of banks().filter(b=>b.inv)){const o=invoices(b.id).filter(i=>i.paid<i.amt);if(o.length)h+=`<div class="due"><div class="row"><div><small>${esc(b.name)} to pay, ${o.length} open invoice${o.length>1?'s':''}</small><div class="num">${esc(money(sum(o,i=>i.amt-i.paid)))}</div></div><button class="fit" data-act="pay" data-id="${esc(b.id)}">Pay ${esc(b.name.toLowerCase())}</button></div></div>`}
   const up=[...events('2000-01-01',addDays(d,-61)).filter(e=>!e.rep),...events(addDays(d,-60),addDays(d,14))].filter(e=>!e.paid&&e.type!=='goal');
   if(S.plans.some(p=>!/^(goal|own)$/.test(p.type)&&!p.closed)||owe)h+=`<h2>Coming up</h2>`+needRow();
   if(up.length)h+=`<h2>Due soon</h2><div class="strips">${up.slice(0,8).map(e=>evRow(e)).join('')}</div>${up.length>8?`<button data-act="tab" data-v="plans" style="margin-top:10px">See all ${up.length}</button>`:''}`;
+  h+=dayPanel();
   const gu=plansOf('own').filter(p=>p.until>=d&&p.until<=addDays(d,30));if(gu.length)h+=`<h2>Guarantee ending soon</h2><div class="strips">${gu.map(ownRow).join('')}</div>`;
   const L=bankLoans();if(L.length)h+=`<h2>To put back in ~our~ banks</h2><div class="strips">${L.map(loanRow).join('')}</div>`;
   if(ledger().length)h+=wherePanel();
-  h+=`<h2>What it is for: split banks</h2><div class="strips">${banks().map(b=>`<button class="strip" data-act="bank" data-id="${esc(b.id)}"><span>${esc(b.name)}</span>${M(B[b.id])}${prog(Math.abs(B[b.id]),max,B[b.id]<0)}</button>`).join('')}</div>`;
+  h+=`<h2>What it is for: split banks</h2><div class="strips">${banks().map(b=>`<button class="strip" data-act="bank" data-id="${esc(b.id)}"><span>${esc(b.name)}</span>${M(B[b.id])}${prog(Math.abs(B[b.id]),max,B[b.id]<0)}${floor(b.id)?`<small>${esc(money(floor(b.id)))} is locked</small>`:''}</button>`).join('')}</div>`;
   if(!ledger().length)h+=`<p class="dim" style="margin-top:12px">The banks start at zero. Add your next income and it splits by itself, or enter what you already hold.</p><button data-act="recon">Enter what ~we~ hold now</button>`;
   h+=going();
   const G=plansOf('goal');if(G.length)h+=`<h2>Goals</h2><div class="strips">${G.map(goalRow).join('')}</div>`;
@@ -299,6 +300,98 @@ const ownRows=()=>{const l=ownFind();return l.length?`<div class="strips">${l.ma
 function ownV(){const A=plansOf('own'),old=S.plans.filter(p=>p.type==='own'&&p.closed),soon=A.filter(p=>p.until>=today()).length;
   return`<h1 class="t">Assets</h1>${A.length?`<p class="dim">${A.length} ${A.length===1?'thing':'things'}, bought for ${esc(money(sum(A,p=>p.amt||0)))}. ${soon||'None'} still under guarantee.</p>${A.length>4?`<input id="oq" type="search" placeholder="Search by name, shop or serial number" aria-label="Search assets" value="${esc(S.oq||'')}" style="margin-bottom:12px">`:''}<div id="ownl">${ownRows()}</div>`:'<p class="dim">Keep the receipt, serial number and guarantee of things you buy, such as a phone, a fridge or a car battery. When something breaks, you have it all in one place.</p>'}<button class="pri" data-act="owned" style="width:100%;margin-top:12px">Add an asset</button>${old.length?`<h2>Sold, given away or thrown out</h2><div class="strips">${old.map(ownRow).join('')}</div>`:''}`}
 
+/* ---------- together: comments, notifications, locked money and plans for the day ---------- */
+const others=()=>S.people.filter(p=>p.id!==myId()),joined=()=>others().filter(p=>p.uid),names=l=>l.map(p=>p.name).join(' or ');
+const now=()=>new Date().toISOString(),newId=k=>k+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+/* Saves one record of a small collection and shows it at once. */
+async function keep(c,id,d){await db.doc(c+'/'+id).set(d);put(c,[...S[c].filter(x=>x.id!==id),{...d,id}])}
+async function change(c,id,d){await db.doc(c+'/'+id).update(d);put(c,S[c].map(x=>x.id===id?{...x,...d}:x))}
+async function drop(c,id){await db.doc(c+'/'+id).delete();put(c,S[c].filter(x=>x.id!==id))}
+const tellAll=t=>{if(many())try{cloud.tell(t)}catch{}};
+/* The name of someone's plan depends on who reads it. A push goes to the others, so with two people it can say "your". */
+const reader=()=>others().length===1?others()[0].id:'',whose=(id,to)=>id===to?'your':person(id)+'’s';
+/* What a comment is about: "tx:", "plan:" or "day:" and the id of the record. Nothing when the record is gone. */
+function about(on,to=myId()){
+  const i=on.indexOf(':'),k=on.slice(0,i),id=on.slice(i+1);
+  if(k==='tx'){const t=all().find(t=>t.id===id);return t&&{name:t.desc||catName(t)||what(t),open:()=>open(id)}}
+  if(k==='plan'){const p=S.plans.find(p=>p.id===id);return p&&{name:p.name,open:()=>/^(goal|pledge)$/.test(p.type)?win(p.type,id):win('plan',p.type,id)}}
+  if(k==='day'){const d=S.days.find(d=>d.id===id);return d&&{name:whose(d.by,to)+' plan for '+dayName(d.date),open:()=>win('day',id)}}}
+const talkOf=on=>S.talk.filter(c=>c.on===on&&!c.like).sort((a,b)=>a.at<b.at?-1:1),likesOf=on=>S.talk.filter(c=>c.on===on&&c.like);
+const saidN=on=>{const n=talkOf(on).length,l=likesOf(on).length;return(n?` · ${n} comment${n>1?'s':''}`:'')+(l?` · ${l} like${l>1?'s':''}`:'')};
+function ago(at){const m=Math.round((Date.now()-new Date(at))/6e4),d=new Date(at);return m<1?'Just now':m<60?m+(m===1?' minute ago':' minutes ago'):m<720?(h=>h+(h===1?' hour ago':' hours ago'))(Math.round(m/60)):`${iso(d)===today()?'Today':nice(iso(d))} at ${pad(d.getHours())}:${pad(d.getMinutes())}`}
+const said=on=>{const L=likesOf(on),mine=L.some(l=>l.by===myId());return`${talkOf(on).map(c=>`<div class="says${c.by===myId()?' mine':''}"><small>${esc(c.by===myId()?'You':person(c.by))} · ${esc(ago(c.at))}</small><p>${esc(c.text)}</p>${c.by===myId()?`<button class="link" data-act="untalk" data-id="${esc(c.id)}">Delete</button>`:''}</div>`).join('')}<div class="row"><small>${L.length?'Liked by '+esc(L.map(l=>l.by===myId()?'you':person(l.by)).join(' and ')):''}</small><button class="fit" data-act="like" aria-pressed="${mine}">${mine?'Liked':'Like'}</button></div>`};
+/* Added after the window is drawn, so what people typed never goes through the wording of the app. */
+function addTalk(on){if(!many()&&!talkOf(on).length)return;$('dlg').querySelector('.db').insertAdjacentHTML('beforeend',`<section class="talk stackf" data-on="${esc(on)}"><h3>Comments</h3><div class="said stackf">${said(on)}</div><p class="err" hidden></p><div class="row"><input id="tk" maxlength="500" autocomplete="off" placeholder="Write a comment" aria-label="Write a comment"><button class="fit" data-act="talk">Send</button></div></section>`)}
+function reTalk(){for(const e of $('dlg').querySelectorAll('.talk'))e.querySelector('.said').innerHTML=said(e.dataset.on)}
+async function talking(b,fn){const e=b.closest('.talk'),m=e.querySelector('.err');m.hidden=true;b.disabled=true;try{await fn(e.dataset.on,e)}catch(x){m.hidden=false;m.textContent=wmsg(x)}b.disabled=false;reTalk()}
+async function dropTalk(on){for(const c of S.talk.filter(c=>c.on===on))await drop('talk',c.id).catch(()=>{})}
+
+/* Everything others did that this person may want to know, newest first. It is worked out from the records, so nothing has to be kept twice. */
+function feed(){
+  const m=myId(),F=[],add=(at,key,text,go,x={})=>at&&F.push({at,key,text,go,...x});
+  for(const t of S.tx)if(t.by!==m)add(t.at,'tx:'+t.id,t.kind==='out'||t.kind==='in'?`${person(t.who)} ${t.kind==='in'?'received':'spent'} ${money(t.amt)}${t.desc?(t.kind==='in'?' from ':' on ')+t.desc:''}`:`${person(t.by)}: ${t.desc||what(norm(t))}${t.amt?', '+money(t.amt):''}`,'tx:'+t.id,{tx:true});
+  for(const c of S.talk)if(c.by!==m){const a=about(c.on);if(a)add(c.at,'talk:'+c.id,c.like?`${person(c.by)} likes ${a.name}`:`${person(c.by)} on ${a.name}: “${c.text}”`,c.on,{talk:true})}
+  for(const d of S.days)if(d.by!==m)add(d.upd||d.at,'day:'+d.id,`${person(d.by)} plans to spend ${money(sum(d.items))} ${dayOn(d.date)}`,'day:'+d.id);
+  for(const l of S.locks)if(l.by!==m&&bank(l.id))add(l.at,'lock:'+l.id,`${person(l.by)} locked ${money(l.amt)} in ${bank(l.id).name}`,'bank:'+l.id);
+  for(const a of S.asks)if(bank(a.bank)){if(a.by!==m)add(a.at,'ask:'+a.id,`${person(a.by)} ${askText(a)}${a.closed&&!a.ans?' (cancelled)':''}`,'bank:'+a.bank);else if(a.ans&&a.ansBy!==m)add(a.ansAt,'ans:'+a.id,`${person(a.ansBy)} said ${a.ans} to ${a.kind==='lower'?`a lower lock of ${money(a.amt)}`:money(a.amt)} from ${bank(a.bank).name}`,'bank:'+a.bank)}
+  for(const p of S.people)if(p.id!==m&&p.uid)add(p.joined,'join:'+p.id,`${p.name} joined`,'');
+  for(const n of S.notices)if(!n.uid||n.uid===S.uid)add(n.at,'note:'+n.id,n.title||'A message for you',n.go||'',{more:n.text});
+  return F.sort((a,b)=>a.at<b.at?1:-1)}
+const unread=()=>{const s=me();return s?feed().filter(x=>x.at>(s.seen||'')).length:0};
+function markSeen(){const p=me();if(!p||!unread())return;const d={seen:now()};put('people',S.people.map(x=>x.id===p.id?{...x,...d}:x));db.doc('people/'+p.id).update(d).catch(()=>{})}
+const BELL='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7M10 20.5h4"/></svg>';
+const bell=()=>{const n=unread();return`<button class="bell fit" data-act="news" aria-label="Notifications${n?`, ${n} new`:''}">${BELL}${n?`<b>${n>99?'99+':n}</b>`:''}</button>`};
+const toAnswer=()=>S.asks.filter(a=>!a.ans&&!a.closed&&joined().some(p=>p.id===a.by)&&bank(a.bank)),mineOpen=()=>S.asks.filter(a=>!a.ans&&!a.closed&&a.by===myId()&&bank(a.bank));
+function news(){
+  const F=feed(),from=S.newFrom||'',row=x=>{const tag=x.go?'button':'div';return`<${tag} class="strip${x.at>from?' new':''}" ${x.go?`data-act="goto" data-v="${esc(x.go)}" ${x.talk?'data-t="1"':''}`:''}><span>${esc(x.text)}</span><span></span>${x.more?`<p>${esc(x.more)}</p>`:''}<small>${esc(ago(x.at))}</small></${tag}>`},N=F.filter(x=>x.at>from),O=F.filter(x=>x.at<=from).slice(0,S.nn||30);
+  return`<div class="back"><button data-act="tab" data-v="home">Back</button><h2>Notifications</h2></div>
+  ${toAnswer().map(askCard).join('')}${mineOpen().map(a=>`<div class="panel stackf" style="margin-bottom:12px"><span>Waiting for ${esc(names(joined())||'an answer')}: you asked ${a.kind==='lower'?`to lower the lock on ${esc(bank(a.bank).name)} to ${esc(money(a.amt))}`:`to use ${esc(money(a.amt))} from ${esc(bank(a.bank).name)}`}.</span><button data-act="askend" data-id="${esc(a.id)}">Cancel this request</button></div>`).join('')}
+  ${cloud.push.can&&S.pushOn===false&&!cloud.push.blocked()?'<div class="panel stackf" style="margin-bottom:12px"><span>Hear about these while the app is closed.</span><button data-act="pushon">Turn on phone notifications</button></div>':''}
+  ${N.length?`<h2>New</h2><div class="strips">${N.map(row).join('')}</div>`:''}${O.length?`<h2>Earlier</h2><div class="strips">${O.map(row).join('')}</div>`:''}
+  ${F.length>N.length+O.length?'<button data-act="morenews" style="width:100%;margin-top:12px">Show more</button>':''}
+  ${F.length?'':`<p class="dim">Nothing yet. ${many()?'You will see here when someone adds an entry, comments, plans a day or asks for locked money.':'Messages for you appear here.'}</p>`}
+  ${many()?'':'<button data-act="addfam" style="width:100%;margin-top:12px">Add a family member</button>'}`}
+
+/* ---------- locked money: a bank keeps at least this much, unless someone else in the home says yes ---------- */
+/* Raising a lock is one person's choice. Lowering it is a request, and the approved request is what lowers it. With nobody else signed in there is no one to say yes, so nothing is held back. */
+const yes=a=>a.ans==='yes'&&a.ansBy&&a.ansBy!==a.by;
+function floor(id){const l=S.locks.find(l=>l.id===id);if(!l||!joined().length)return 0;const a=S.asks.filter(a=>a.kind==='lower'&&a.bank===id&&yes(a)&&a.ansAt>l.at).sort((a,b)=>a.ansAt<b.ansAt?1:-1)[0];return a?a.amt:l.amt}
+const held=B=>sum(banks(),b=>Math.max(0,Math.min(floor(b.id),B[b.id]||0)));
+const askLeft=(a,ex)=>a.amt-sum(S.tx.filter(t=>t.id!==ex&&t.unl?.[a.id]),t=>t.unl[a.id]);
+const granted=(id,ex)=>S.asks.filter(a=>a.kind==='use'&&a.bank===id&&a.by===myId()&&yes(a)&&!a.closed&&askLeft(a,ex)>0);
+const takes=t=>{const r=remap(t.split||{}),f=remap(t.fsplit||{});for(const k in f)r[k]=(r[k]||0)+f[k];return r};
+/* Every entry passes here before it is saved. `unl` notes how much of which approval it used. An old entry is only checked for what it takes on top of before. */
+function guard(d,ex){
+  const old=ex&&S.tx.find(t=>t.id===ex),was=old?takes(old):{},is=takes(d),B=balances(ex),unl={};
+  const under=(k,v)=>v<0?Math.max(0,Math.min(floor(k),B[k]||0)-(B[k]||0)-v):0;
+  for(const k in is){
+    const mine=S.asks.filter(a=>a.bank===k&&old?.unl?.[a.id]),had=sum(mine,a=>old.unl[a.id]);let need=Math.max(0,under(k,is[k])-under(k,was[k]||0)+had);
+    for(const a of[...mine,...granted(k,ex).filter(a=>!mine.includes(a))]){const x=Math.min(need,askLeft(a,ex));if(x>0){unl[a.id]=x;need-=x}}
+    if(need>0)throw{lock:k,amt:need,free:Math.max(0,(B[k]||0)-floor(k))+sum(granted(k,ex),a=>askLeft(a,ex))}}
+  const{unl:_,...x}=d;return Object.keys(unl).length?{...x,unl}:x}
+const lockMsg=e=>`${bank(e.lock).name} is locked at ${money(floor(e.lock))}. You can use ${money(e.free)} of it now. This needs ${money(e.amt)} more, so ${names(joined())} must agree first.`;
+function lockOffer(e){const w=$('ferr');if(w)w.insertAdjacentHTML('afterend',`<button id="lkask" data-act="askfor" data-id="${esc(e.lock)}" data-amt="${e.amt}">Ask ${esc(names(joined()))} for ${esc(money(e.amt))}</button>`)}
+const askText=a=>a.kind==='lower'?(a.amt?`asks to lower the lock on ${bank(a.bank).name} to ${money(a.amt)}`:`asks to take the lock off ${bank(a.bank).name}`):`asks to use ${money(a.amt)} of the locked money in ${bank(a.bank).name}`;
+async function sendAsk(kind,id,amt,why){
+  if(mineOpen().some(a=>a.kind===kind&&a.bank===id&&a.amt===amt))throw`You already asked for this. Wait for ${names(joined())} to answer.`;
+  const a={kind,bank:id,amt,why,by:myId(),at:now()};await keep('asks',newId('k'),a);tellAll(`${person(a.by)} ${askText(a)}${why?`, for ${why}`:''}. Open the app to answer.`)}
+const askCard=a=>`<div class="panel stackf ask"><span><b>${esc(person(a.by))} ${esc(askText(a))}.</b>${a.why?`<br>For: ${esc(a.why)}`:''}<br><small>It holds ${esc(money(balances()[a.bank]||0))}, and ${esc(money(floor(a.bank)))} is locked. ${esc(ago(a.at))}</small></span><div class="row"><button data-act="ans" data-v="no" data-id="${esc(a.id)}">Say no</button><button class="pri" data-act="ans" data-v="yes" data-id="${esc(a.id)}">Allow it</button></div></div>`;
+function lockBox(id){
+  if(!many())return'';const f=floor(id),b=balances()[id]||0,g=granted(id);
+  if(!f)return`<button data-act="lock" data-id="${esc(id)}">Lock money in this bank</button>`;
+  return`<div class="split"><div><b>Locked, must stay</b>${M(f)}</div><div><span>Free to use</span>${M(Math.max(0,b-f))}</div>${b<f?`<small>It is ${esc(money(f-b))} short of the locked amount. New income fills it up.</small>`:''}</div>${g.map(a=>`<p class="note">${esc(person(a.ansBy))} said you can use ${esc(money(askLeft(a)))} of the locked money. Record the payment as usual. <button class="link" data-act="askend" data-id="${esc(a.id)}">I don’t need it any more</button></p>`).join('')}<div class="row"><button data-act="asklock" data-id="${esc(id)}">Ask to use some</button><button data-act="lock" data-id="${esc(id)}">Change the lock</button></div>`}
+
+/* ---------- a plan for the day: what someone means to spend, and what came of it ---------- */
+const dayName=d=>d===today()?'today':d===addDays(today(),1)?'tomorrow':d===addDays(today(),-1)?'yesterday':nice(d),dayOn=d=>/^\d/.test(dayName(d))?'on '+nice(d):dayName(d);
+const dayId=(d,p)=>d+'_'+p,daySpent=(d,i)=>sum(S.tx.filter(t=>t.dp===d.id+':'+i.id));
+const dayRow=d=>{const s=sum(d.items,i=>daySpent(d,i));return`<button class="strip" data-act="dayv" data-id="${esc(d.id)}"><span>${many()?esc(d.by===myId()?'You':person(d.by))+', ':''}${esc(dayName(d.date))}</span>${M(sum(d.items))}<small>${esc(d.items.map(i=>i.what).join(', '))}${s?` · ${esc(money(s))} spent`:''}${saidN('day:'+d.id)}</small></button>`};
+function dayPanel(){
+  const t=today(),l=S.days.filter(d=>d.date>=t).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.by===myId()?-1:1),old=S.days.some(d=>d.date<t),mine=l.some(d=>d.id===dayId(t,myId()));
+  return`<h2>Plans for the day</h2><div class="strips">${l.slice(0,4).map(dayRow).join('')}<button class="strip menu" data-act="dayed"><span>${mine?'Plan another day':'Plan today’s spending'}</span><span class="dim">Add</span></button></div>${old||l.length>4?'<button class="link" data-act="daysall">See all day plans</button>':''}`}
+const dayLine=(i={})=>`<div class="row dl" data-k="${esc(i.id||newId('i'))}"><input data-w placeholder="Groceries" aria-label="What for" autocomplete="off" value="${esc(i.what||'')}"><input data-a inputmode="decimal" placeholder="0" aria-label="Amount" autocomplete="off" value="${i.amt?i.amt/100:''}" style="flex:0 0 104px"></div>`;
+const dayRead=()=>[...document.querySelectorAll('.dl')].map(e=>({id:e.dataset.k,what:e.querySelector('[data-w]').value.trim(),amt:e.querySelector('[data-a]').value.trim()?cents(e.querySelector('[data-a]').value):0})).filter(i=>i.what||i.amt);
+const daySum=()=>{const s=sum(dayRead());$('x_sum').textContent=isNaN(s)?'Enter each amount as a number.':`${money(s)} in all`};
+
 /* ---------- year ---------- */
 const years=()=>[...new Set([...all().map(t=>t.date.slice(0,4)),today().slice(0,4)])].sort().reverse();
 function year(){
@@ -356,10 +449,10 @@ const SETV={
   <div><small>How 1,000 of income splits now</small><div class="panel" style="padding:4px;margin-top:6px">${splitBox(banks())}</div></div>`,
   kept:()=>`<button data-act="acced" data-id="">Add a bank account, wallet or cash place</button><div class="strips">${places().map(a=>`<button class="strip" data-act="acced" data-id="${esc(a.id)}"><span>${esc(a.name)}</span><span class="dim">Change</span><small>${PT[a.type]} · ${esc(feeText(a))}${accFee(a.id)?` · ${esc(money(accFee(a.id).amt))} monthly fee`:''}</small></button>`).join('')}</div>`,
   cats:()=>`${oldCats().map(x=>`<button class="due" style="width:100%;text-align:left;margin:0" data-act="cated" data-id="${esc(x.c.id)}">You removed “${esc(x.c.name)}”, and ${x.n} old entries still use it. Tap to choose where they go.</button>`).join('')}<button data-act="cated" data-id="">Add a category</button><div class="tiles">${tops().map(c=>`<button data-act="cated" data-id="${esc(c.id)}">${esc(c.name)}${kids(c.id).length?`<small>${kids(c.id).length} sub-categor${kids(c.id).length>1?'ies':'y'}</small>`:''}</button>`).join('')}</div>`,
-  people:()=>`${S.set.guide?`<div class="seg"><button data-act="alone" aria-pressed="${alone()}">Just me</button><button data-act="addp" data-v="1" aria-pressed="${many()}">My family</button></div>`:''}<div class="panel stackf">${S.people.map(p=>{const i=p.uid===S.uid;return`<div class="stackf" style="gap:8px"><div class="row" style="align-items:end"><label>${i?'Your name':p.uid?'Name':'Name, not joined yet'}<input id="pn_${esc(p.id)}" value="${esc(p.name)}" autocomplete="off"></label>${many()?`<label>WhatsApp number<input id="pp_${esc(p.id)}" inputmode="tel" placeholder="263…" value="${esc(p.phone||'')}"></label>`:''}</div>${i?'':`<div class="wrap">${S.set.guide?'':p.uid?`<button data-act="invite" data-v="password" data-id="${esc(p.id)}">New password link</button>`:`<button data-act="invite" data-v="join" data-id="${esc(p.id)}">Invite ${esc(p.name||'them')}</button>`}${p.uid||S.tx.some(t=>t.who===p.id||t.by===p.id)||S.hist.some(t=>t.who===p.id)||S.plans.some(x=>x.who===p.id)?'':`<button data-act="rmp" data-id="${esc(p.id)}">Remove</button>`}</div>`}</div>`}).join('')}${many()||!S.set.guide?`<button data-act="addp">Add ${many()?'another person':'someone in your family'}</button>`:''}<label>Money sign<input id="s_cur" maxlength="4" value="${esc(S.set.currency)}"></label>${S.set.setup?'':'<button class="pri" data-act="savepeople">Save names and money sign</button>'}</div>${!S.set.setup&&cloud.owner?`<div class="panel stackf"><h3>Give the app to someone else</h3><p style="margin:0">They get their own private space, alone or with their family. They can’t see your records, and you can’t see theirs.</p><button data-act="invite" data-v="new">Make an invitation</button></div>`:''}`,
+  people:()=>`${S.set.guide?`<div class="seg"><button data-act="alone" aria-pressed="${alone()}">Just me</button><button data-act="addp" data-v="1" aria-pressed="${many()}">My family</button></div>`:''}<div class="panel stackf">${S.people.map(p=>{const i=p.uid===S.uid;return`<div class="stackf" style="gap:8px"><div class="row" style="align-items:end"><label>${i?'Your name':p.uid?'Name':'Name, not joined yet'}<input id="pn_${esc(p.id)}" value="${esc(p.name)}" autocomplete="off"></label>${many()?`<label>WhatsApp number<input id="pp_${esc(p.id)}" inputmode="tel" placeholder="263…" value="${esc(p.phone||'')}"></label>`:''}</div>${i?'':`<div class="wrap">${S.set.guide?'':p.uid?`<button data-act="invite" data-v="password" data-id="${esc(p.id)}">New password link</button>`:`<button data-act="invite" data-v="join" data-id="${esc(p.id)}">Invite ${esc(p.name||'them')}</button>`}${p.uid||S.tx.some(t=>t.who===p.id||t.by===p.id)||S.hist.some(t=>t.who===p.id)||S.plans.some(x=>x.who===p.id)?'':`<button data-act="rmp" data-id="${esc(p.id)}">Remove</button>`}</div>`}</div>`}).join('')}${!S.set.guide?'<button data-act="addfam">Add a family member</button>':many()?'<button data-act="addp">Add another person</button>':''}<label>Money sign<input id="s_cur" maxlength="4" value="${esc(S.set.currency)}"></label>${S.set.setup?'':'<button class="pri" data-act="savepeople">Save names and money sign</button>'}</div>${!S.set.setup&&cloud.owner?`<div class="panel stackf"><h3>Give the app to someone else</h3><p style="margin:0">They get their own private space, alone or with their family. They can’t see your records, and you can’t see theirs.</p><button data-act="invite" data-v="new">Make an invitation</button></div>`:''}`,
   import:()=>`<div class="panel stackf"><p style="margin:0">Starting partway through the year? Fill in the template in Google Sheets or Excel, save it as CSV, then import it here. You check everything before it is saved.</p>${dl?'<button data-act="tmpl">Download the CSV template</button>':''}<label>Import a CSV file<input id="i_file" type="file" accept=".csv,.txt,text/csv,text/plain,text/tab-separated-values,application/vnd.ms-excel"></label>${S.imps.map(b=>`<div class="row"><small>${esc(b.file||'CSV file')}: ${b.n} entries, imported ${esc(nice(iso(new Date(b.at))))}</small><button class="fit" data-act="rmimp" data-id="${esc(b.id)}">Remove</button></div>`).join('')}</div>`,
   phone:()=>`${cloud.installed()?'':`<div class="panel stackf"><h3>Install the app</h3><p style="margin:0">It gets its own icon and opens like any other app.</p>${cloud.canInstall()?'<button class="pri" data-act="install">Install on this phone</button>':'<p class="dim" style="margin:0">In Chrome, open the menu with the three dots and tap “Add to Home screen”, then Install.</p>'}</div>`}
-  <div class="panel stackf"><h3>Notifications</h3>${!cloud.push.can?'<p style="margin:0">This browser can’t show notifications. Install the app with Chrome, then look here again.</p>':cloud.push.blocked()?'<p style="margin:0">Notifications are blocked. Open the phone’s settings, then Apps, find this app or Chrome, and allow notifications.</p>':S.pushOn==null?'<p class="dim" style="margin:0">Checking…</p>':S.pushOn?`<p style="margin:0">On. ${many()?`This phone tells you when ${esc(S.people.filter(p=>p.id!==myId()).map(p=>p.name).join(' or '))} adds an entry.`:'This phone tells you when someone else in your home adds an entry.'}</p><div class="row"><button data-act="pushtest">Send a test</button><button data-act="pushoff">Turn off</button></div>`:`<p style="margin:0">${many()?`Know each time ${esc(S.people.filter(p=>p.id!==myId()).map(p=>p.name).join(' or '))} records money in or out.`:'These are for families: each phone hears when someone else adds an entry.'}</p><button data-act="pushon">Turn on notifications</button>`}</div>
+  <div class="panel stackf"><h3>Notifications</h3>${!cloud.push.can?'<p style="margin:0">This browser can’t show notifications. Install the app with Chrome, then look here again.</p>':cloud.push.blocked()?'<p style="margin:0">Notifications are blocked. Open the phone’s settings, then Apps, find this app or Chrome, and allow notifications.</p>':S.pushOn==null?'<p class="dim" style="margin:0">Checking…</p>':S.pushOn?`<p style="margin:0">On. ${many()?`This phone tells you when ${esc(S.people.filter(p=>p.id!==myId()).map(p=>p.name).join(' or '))} adds an entry, comments, plans a day or asks for locked money.`:'This phone tells you when someone else in your home adds an entry.'}</p><div class="row"><button data-act="pushtest">Send a test</button><button data-act="pushoff">Turn off</button></div>`:`<p style="margin:0">${many()?`Know each time ${esc(S.people.filter(p=>p.id!==myId()).map(p=>p.name).join(' or '))} records money in or out.`:'These are for families: each phone hears when someone else adds an entry.'}</p><button data-act="pushon">Turn on notifications</button>`}</div>
   <div class="panel stackf"><h3>Password</h3><label>New password, at least 8 characters<input id="s_pw" type="password" autocomplete="new-password"></label><button data-act="newpw">Change password</button></div>
   <button data-act="signout">Sign out of this phone</button>`,
   back:()=>`<div class="panel stackf"><h3>Full copy</h3><p style="margin:0">Your records are kept online, but the free database makes no copies of its own. Save a full copy once a month and keep it somewhere safe, such as Google Drive. It holds everything except the receipt photos.</p><button class="pri" data-act="fullcopy">Save a full copy</button><small>To use a copy, open Settings, Reset the app, and add it there.</small></div>
@@ -373,7 +466,7 @@ function set(){
   return`<h1 class="t">Settings</h1><div class="strips">${SETS.map(([k,t,sub])=>`<button class="strip menu" data-act="sect" data-v="${k}"><span>${t}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><small>${esc(sub())}</small>${k==='cats'&&n?`<small class="err">${n} removed ${n===1?'category needs':'categories need'} sorting</small>`:''}</button>`).join('')}</div>`}
 
 /* ---------- reset: a full copy is saved first, then documents are cleared one by one ---------- */
-const COLL=['tx','history','budgets','plans'];
+const COLL=['tx','history','budgets','plans','talk','locks','asks','days'];
 const wait=ms=>new Promise(f=>setTimeout(f,ms));
 /* The store limits how fast it can be written, so a refused call waits and tries again. */
 async function steady(fn){for(let i=0;;i++)try{return await fn()}catch(e){if(i>4||!/^(resource_exhausted|unavailable)$/.test(e?.code))throw e;await wait(600*2**i)}}
@@ -412,6 +505,10 @@ function figureOps(items,c){
       if(d.type==='inc'){delete x.done;if(d.every==='once'){x.amt=incLeft({...d,id},d.first);if(!x.amt){ops.push([p]);continue}}else{x.first=next(d);if(!x.first){ops.push([p]);continue}}}
       if(d.type==='pledge'){if(d.plan==='rep'){x.pre=0;x.first=next(d)||d.first;x.skip=sum(kept);if(!x.skip)delete x.skip}else x.pre=(d.pre||0)+got}
       if(JSON.stringify(x)!==JSON.stringify(d))ops.push([p,x])}}
+  /* Requests and day plans are about the old figures. Locks stay, at the amount that was last agreed. */
+  const gone=new Set(ops.filter(o=>!o[1]).map(o=>o[0])),kept=on=>{const i=on.indexOf(':'),k=on.slice(0,i),id=on.slice(i+1);return k==='plan'?!gone.has('plans/'+id):k==='tx'&&(S.tx.some(t=>t.id===id)?!gone.has('tx/'+id):!c.hist)};
+  for(const[p,d]of items){const[col,id]=p.split('/');if(col==='asks'||col==='days'||(col==='talk'&&!kept(d.on)))ops.push([p]);
+    if(col==='locks'){const amt=joined().length?floor(id):d.amt;if(amt!==d.amt)ops.push([p,{...d,amt,at:now()}])}}
   return ops.sort((a,b)=>!!b[1]-!!a[1])}
 /* What a new home starts with. Setup lets people change all of it. */
 const rest={id:'main',name:'Expenses',main:true},part=(id,name,pct,of='rest')=>({id,name,pct,of});
@@ -445,7 +542,7 @@ async function dropCopy(id){
 
 /* ---------- first opening: nothing is saved yet ---------- */
 const fresh=()=>`<h1 class="t">Family spending</h1><p>See what comes in, where it goes and what is left, on your own or with your family.</p><div class="stackf"><button class="pri" data-act="begin">Set it up</button><label class="filebtn">Bring in a full copy<input id="full" type="file" accept=".json,application/json"></label><small>A full copy is a file from this app, saved under Settings.</small>${ERR}</div>`;
-const isCopy=l=>Array.isArray(l)&&l.length&&l.every(x=>Array.isArray(x)&&/^(settings\/main|(people|tx|history|budgets|plans)\/[\w:.-]+)$/.test(x[0])&&x[1]&&typeof x[1]==='object')&&l.some(x=>x[0]==='settings/main'&&Array.isArray(x[1].banks)&&Array.isArray(x[1].cats))&&l.some(x=>x[0].startsWith('people/'));
+const isCopy=l=>Array.isArray(l)&&l.length&&l.every(x=>Array.isArray(x)&&/^(settings\/main|(people|tx|history|budgets|plans|talk|locks|asks|days)\/[\w:.-]+)$/.test(x[0])&&x[1]&&typeof x[1]==='object')&&l.some(x=>x[0]==='settings/main'&&Array.isArray(x[1].banks)&&Array.isArray(x[1].cats))&&l.some(x=>x[0].startsWith('people/'));
 async function readCopy(file){let l;try{l=JSON.parse(await file.text())}catch{}if(!isCopy(l))throw'This is not a full copy from this app.';return l}
 /* People choose who they are again, because sign-ins are different here. Settings go in last, so a half-finished copy never opens. */
 async function firstCopy(file){
@@ -507,10 +604,10 @@ function close(){S.own=null;S.form=null;S.imp=null;S.dl=null;if($('dlg').open)$(
 const win=(n,...a)=>{S.own=null;S.form=null;S.imp=null;S.dl=[n,a];WIN[n](...a);refresh()};
 const delBtn=(a,id,t)=>`<button class="warn" data-act="${a}" data-id="${esc(id)}">${t}</button>`;
 const sure=(b,t='Tap again to confirm')=>{if(b.dataset.sure)return true;b.dataset.sure=1;b.textContent=t;return false};
-async function go(btn,fn){fail('');btn.disabled=true;try{await fn()}catch(e){btn.disabled=false;fail(typeof e==='string'?e:wmsg(e))}}
-async function addTx(d){const ref=S.ref??=db.collection('tx').doc(),x={who:myId(),by:myId(),at:new Date().toISOString(),rc:[],...d};await ref.set(x);put('tx',[...S.tx.filter(t=>t.id!==ref.id),{...x,id:ref.id}]);const n=norm({...x,id:ref.id});S.told=null;if(many()&&d.kind!=='move')try{S.told=cloud.tell(say(n))}catch{}return n}
-async function setTx(id,d){await db.doc('tx/'+id).set(d);put('tx',[...S.tx.filter(t=>t.id!==id),{...d,id}])}
-async function rmTx(ids){for(const id of ids)await db.doc('tx/'+id).delete();put('tx',S.tx.filter(t=>!ids.includes(t.id)))}
+async function go(btn,fn){fail('');$('lkask')?.remove();btn.disabled=true;try{await fn()}catch(e){btn.disabled=false;fail(typeof e==='string'?e:wmsg(e));if(e?.lock)lockOffer(e)}}
+async function addTx(d){d=guard(d);const ref=S.ref??=db.collection('tx').doc(),x={who:myId(),by:myId(),at:new Date().toISOString(),rc:[],...d};await ref.set(x);put('tx',[...S.tx.filter(t=>t.id!==ref.id),{...x,id:ref.id}]);const n=norm({...x,id:ref.id});S.told=null;if(many()&&d.kind!=='move')try{S.told=cloud.tell(say(n))}catch{}return n}
+async function setTx(id,d){d=guard(d,id);await db.doc('tx/'+id).set(d);put('tx',[...S.tx.filter(t=>t.id!==id),{...d,id}])}
+async function rmTx(ids){for(const id of ids)await db.doc('tx/'+id).delete();put('tx',S.tx.filter(t=>!ids.includes(t.id)));for(const id of ids)await dropTalk('tx:'+id)}
 const raw=id=>{const{id:_,...d}=S.tx.find(t=>t.id===id);return d};
 
 /* A bank can't go below zero. When it is short, the rest is borrowed from another bank and must be put back. */
@@ -545,7 +642,7 @@ function drawForm(){
   ${out&&!f.hist?`<label class="ck"><input type="checkbox" id="f_keep" ${f.keep?'checked':''}>${f.id&&ownOf(f.id)?'Its guarantee details are kept under Assets':'Keep it as an asset, such as a phone or a fridge'}</label>`:''}
   ${f.hist?`<small>This entry was imported. It counts in the yearly figures${f.oldSplit?' and in the banks':' and does not change what is in the banks'}.</small>`:''}
   ${ERR}<button class="pri" id="fsave" data-act="save">Save</button>${f.occ&&!old?'<button data-act="tick">'+(out?'Already paid, just tick it off':'It is not coming, take it off')+'</button>':''}${old?'<button class="warn" data-act="del">Delete this entry</button>':''}`);
-  subs(f.cat);upForm();thumbs();if(!old&&!f.amt)$('f_amt').focus()}
+  subs(f.cat);upForm();thumbs();if(old)addTalk('tx:'+old);if(!old&&!f.amt)$('f_amt').focus()}
 /* Fills the sub-category list for the chosen category. */
 function subs(c){const s=$('f_sub');if(!s)return;const l=kids(val('f_top'));s.innerHTML=opts([['','Not sure'],...l.map(k=>[k.id,k.name])],c)}
 function readForm(){const f=S.form;if(!f)return;for(const[k,i]of Object.entries({amt:'f_amt',desc:'f_desc',place:'f_place',date:'f_date',who:'f_who',bank:'f_bank',icat:'f_icat',one:'f_one',plan:'f_plan',acc:'f_acc',feev:'f_feev',feet:'f_feet'}))if($(i))f[k]=$(i).value;if($('f_more'))f.more=$('f_more').checked;if($('f_keep'))f.keep=$('f_keep').checked;if($('f_top'))f.cat=val('f_sub')||val('f_top')}
@@ -573,7 +670,7 @@ async function shrink(file){if(!/^image\//.test(file.type)||file.type==='image/s
 async function addFiles(files){const f=holder();const ph=files.find(x=>/^image\//.test(x.type));if(ph){f.photo=ph;f.scan=null;$('fscan').innerHTML=''}S.up=(S.up||0)+1;thumbs();$('fsave').disabled=true;try{for(const x of files){const b=await shrink(x),r=await assets.upload(b);f.rc.push({id:r.id,type:r.contentType||b.type})}}catch(e){fail(e?.message||'The photo did not upload. Try again.')}S.up--;if(holder()===f&&$('fsave')){$('fsave').disabled=!!S.up;$('f_file').value=$('f_cam').value='';thumbs()}}
 function fail(m){const e=$('ferr');if(e){e.hidden=!m;e.textContent=m||'';if(m)e.scrollIntoView({block:'center'})}else if(m)toast(m)}
 let tt;function toast(m){$('toast').textContent=m;clearTimeout(tt);tt=setTimeout(()=>$('toast').textContent='',6000)}
-const wmsg=e=>e?.code==='quota_exceeded'?'The storage is full. Delete something first.':e?.code==='invalid_argument'?'This was not saved. Check what you typed, then try again.':'This was not saved. Check your connection and try again.';
+const wmsg=e=>e?.lock?lockMsg(e):e?.code==='quota_exceeded'?'The storage is full. Delete something first.':e?.code==='invalid_argument'?'This was not saved. Check what you typed, then try again.':'This was not saved. Check your connection and try again.';
 async function histWrite(id,fn){const h=S.hist.find(t=>t.id===id),ref=db.doc('history/'+h.doc),s=await ref.get();if(!s.exists)throw{};await ref.set({...s.data(),rows:s.data().rows.flatMap(r=>r.id===id?fn(r):[r])})}
 const repaid=id=>ledger().filter(t=>t.kind==='repay'&&t.loanOf===id);
 async function save(btn){
@@ -594,7 +691,7 @@ async function save(btn){
     const sp=out?keep?{split:f.oldSplit,...(f.oldLoan&&{loan:f.oldLoan}),...(fee&&{feeBank:raw(f.id).feeBank,fsplit:raw(f.id).fsplit})}:L||{split:{[f.bank]:-a}}:{one:f.one,rule:f.rule||rule(),split:formSplit(f,a)};
     if(f.hist){await histWrite(f.id,r=>{const{cat:_,bank:_b,loan:_l,...k}=r;return[{...k,d:f.date,amt:a,desc:f.desc.trim(),place:f.place.trim(),kind:f.kind,who:f.who,rc:f.rc,plan:f.plan,occ:f.occ,...(out?{bank:f.bank,cat:withCat?f.cat:''}:{cat:f.icat}),...(f.oldSplit?sp:{})}]});close();return toast('Saved')}
     const d={kind:f.kind,date:f.date,amt:a,desc:f.desc.trim(),who:f.who,by:f.by||myId(),at:f.at||new Date().toISOString(),rc:f.rc,...sp,...pay};
-    if(out)Object.assign(d,{place:f.place.trim(),bank:f.bank,cat:withCat?f.cat:'',plan:f.plan,occ:f.occ});else Object.assign(d,{cat:f.icat},ip&&{plan:f.plan,occ:f.occ},ip&&f.more&&{more:true});
+    if(out)Object.assign(d,{place:f.place.trim(),bank:f.bank,cat:withCat?f.cat:'',plan:f.plan,occ:f.occ},f.dp&&{dp:f.dp});else Object.assign(d,{cat:f.icat},ip&&{plan:f.plan,occ:f.occ},ip&&f.more&&{more:true});
     if(f.id){const gone=f.oldKind==='out'&&!out?repaid(f.id).map(t=>t.id):[];await setTx(f.id,d);if(gone.length)await rmTx(gone);const kp=out&&f.keep&&!ownOf(f.id);close();if(kp)win('ownEd','',f.id);toast('Saved')}else{const t=await addTx(d);S.no=f.scan?.no||'';saved({...t,keep:out&&f.keep})}})}
 const say=t=>voice(tale(t));
 function tale(t){
@@ -615,16 +712,16 @@ function saved(t){
   if(oth.length)S.told?.then(n=>{if(n&&$('told'))$('told').textContent=`${oth.length===1?to:'The others'} got a notification.`})}
 function open(id){
   const t=all().find(t=>t.id===id);if(!t)return;if(t.feeOf)return open(t.feeOf);if(t.kind==='debt')return win('debt',id);
-  if(t.count||(t.kind!=='in'&&t.kind!=='out')){S.form=null;return show(t.desc||what(t),`<p class="dim">${esc(nice(t.date))} · ${esc(person(t.who))} · ${esc(what(t))}</p>${t.split||t.ch?`<div class="split">${[...Object.entries(t.split||{}).map(([k,v])=>[bank(k)?.name,v]),...Object.entries(t.ch||{}).map(([k,v])=>[place(k)?.name,v])].filter(x=>x[1]).map(([n,v])=>`<div><span>${esc(n)}</span>${M(v)}</div>`).join('')}</div>${t.fee?`<p>Transfer charge: ${esc(money(t.fee))}</p>`:''}`:`<p>${esc(money(t.amt))}. Money you already had, so it is not counted as income or spending.</p><div class="wrap"><button data-act="conv" data-id="${esc(t.id)}" data-v="in">Count it as income</button><button data-act="conv" data-id="${esc(t.id)}" data-v="out">Count it as spending</button></div>`}${ERR}<button class="warn" data-act="del" data-id="${esc(t.id)}">Delete this entry</button>`)}
+  if(t.count||(t.kind!=='in'&&t.kind!=='out')){S.form=null;show(t.desc||what(t),`<p class="dim">${esc(nice(t.date))} · ${esc(person(t.who))} · ${esc(what(t))}</p>${t.split||t.ch?`<div class="split">${[...Object.entries(t.split||{}).map(([k,v])=>[bank(k)?.name,v]),...Object.entries(t.ch||{}).map(([k,v])=>[place(k)?.name,v])].filter(x=>x[1]).map(([n,v])=>`<div><span>${esc(n)}</span>${M(v)}</div>`).join('')}</div>${t.fee?`<p>Transfer charge: ${esc(money(t.fee))}</p>`:''}`:`<p>${esc(money(t.amt))}. Money you already had, so it is not counted as income or spending.</p><div class="wrap"><button data-act="conv" data-id="${esc(t.id)}" data-v="in">Count it as income</button><button data-act="conv" data-id="${esc(t.id)}" data-v="out">Count it as spending</button></div>`}${ERR}<button class="warn" data-act="del" data-id="${esc(t.id)}">Delete this entry</button>`);return addTalk('tx:'+t.id)}
   form(fromTx(t))}
-const fromTx=t=>({id:t.id,hist:t.hist,kind:t.kind==='in'?'in':'out',date:t.date,who:t.who,by:t.by,at:t.at,bank:t.bank||mainBank().id,cat:t.kind==='out'?t.cat||'':'',icat:t.kind==='in'?t.cat||'work':'work',amt:String(t.amt/100),oldAmt:t.amt,oldKind:t.kind,oldBank:t.bank,oldSplit:t.split,oldLoan:t.loan,oldFee:t.fee||0,oldAcc:t.acc||'',acc:t.acc||'',...(t.acc?t.feep?{feev:t.feep,feet:'%'}:{feev:String((t.fee||0)/100),feet:'$'}:{}),oldOne:t.one,one:t.one?bank(t.one)?.id||'':'',rule:t.rule,desc:t.desc||'',place:t.place||'',plan:t.plan||'',occ:t.occ||'',more:!!t.more,rc:[...(t.rc||[])]});
+const fromTx=t=>({id:t.id,hist:t.hist,kind:t.kind==='in'?'in':'out',date:t.date,who:t.who,by:t.by,at:t.at,bank:t.bank||mainBank().id,cat:t.kind==='out'?t.cat||'':'',icat:t.kind==='in'?t.cat||'work':'work',amt:String(t.amt/100),oldAmt:t.amt,oldKind:t.kind,oldBank:t.bank,oldSplit:t.split,oldLoan:t.loan,oldFee:t.fee||0,oldAcc:t.acc||'',acc:t.acc||'',...(t.acc?t.feep?{feev:t.feep,feet:'%'}:{feev:String((t.fee||0)/100),feet:'$'}:{}),oldOne:t.one,one:t.one?bank(t.one)?.id||'':'',rule:t.rule,desc:t.desc||'',place:t.place||'',plan:t.plan||'',occ:t.occ||'',dp:t.dp||'',more:!!t.more,rc:[...(t.rc||[])]});
 const EVERY=[['month','Every month, same date'],['end','Every month end'],['week','Every week'],['week2','Every 2 weeks'],['m3','Every 3 months (quarterly)'],['m4','Every 4 months'],['year','Every year']],bankOpts=()=>banks().map(b=>[b.id,b.name]);
 const planFields=(d,once)=>`${fs('x_plan','How is it paid?',once,d.plan||once[0][0])}${fi('x_due','Date',d.due||'','type="date"')}<div class="row">${fi('x_n','How many payments',d.n||'','inputmode="numeric"')}${fs('x_every','How often',EVERY,d.every||'month')}</div>${fi('x_first','First payment',d.first||'','type="date"')}`;
 const readPlan=()=>{const p={plan:val('x_plan'),due:'',n:0,every:'month',first:''};if(p.plan==='once'){p.due=val('x_due');if(!p.due)throw'Choose the date.'}if(p.plan==='inst'){p.n=Math.round(+val('x_n'));p.every=val('x_every');p.first=val('x_first');if(!(p.n>=1&&p.n<=240))throw'Enter how many payments there will be.';if(!p.first)throw'Choose the date of the first payment.'}if(p.plan==='rep'){p.every=val('x_every');p.first=val('x_first');p.until=val('x_until');if(!p.first)throw'Choose the date of the first payment.'}if(p.every==='end'&&p.first)p.first=step(p.first,0,'end');return p};
 const WIN={
   bank(id){const b=bank(id),bal=balances()[id]||0,l=ledger().filter(t=>t.split[id]).sort((a,c)=>byDate(c,a)),L=bankLoans().filter(x=>x.lender===id||x.to===id);
     show(b.name,`<div class="big ${bal<0?'neg':''}">${esc(money(bal))}</div><small>${b.main?'Keeps what is left after the other banks.':`${esc(b.pct)}% of ${b.of==='all'?'the full income':'what is left after the first share'}`}</small>
-    <button class="pri" data-act="pay" data-id="${esc(id)}">Record a payment from ${esc(b.name)}</button>${bal<0?`<button data-act="cover" data-id="${esc(id)}">Bring it back to zero</button>`:''}
+    <button class="pri" data-act="pay" data-id="${esc(id)}">Record a payment from ${esc(b.name)}</button>${lockBox(id)}${bal<0?`<button data-act="cover" data-id="${esc(id)}">Bring it back to zero</button>`:''}
     ${L.length?`<h3>Borrowed between banks</h3><div class="strips" style="background:var(--bg)">${L.map(loanRow).join('')}</div>`:''}
     ${b.inv?`<h3>Invoices</h3>${invoices(id).reverse().map(i=>`<div class="split"><div><span>Invoice ${i.n}</span>${M(i.amt)}</div><div><small>${esc(i.t.desc)}, ${esc(nice(i.t.date))}${i.t.kind==='in'?`, income of ${esc(money(i.t.amt))}`:''}</small></div><div><span class="${i.paid<i.amt?'err':''}">${i.paid>=i.amt?'Paid':i.paid?'Part paid, '+esc(money(i.amt-i.paid))+' to go':'To pay'}</span></div></div>`).join('')||'<p class="dim">An invoice appears here each time income is added.</p>'}`:''}
     <h3>In and out</h3><div class="strips">${l.slice(0,60).map(t=>`<button class="strip" style="background:var(--bg)" data-act="open" data-id="${esc(t.id)}"><span>${esc(t.desc)}</span>${M(t.split[id])}<small>${esc(nice(t.date))} · ${esc(person(t.who))}</small></button>`).join('')||'<p class="dim">Nothing yet.</p>'}</div>`)},
@@ -642,19 +739,19 @@ const WIN={
     ${x.left?`<button class="pri" data-act="paydebt" data-id="${esc(id)}">${owe?'Record a payment':'Record money coming back'}</button>`:''}
     ${x.list.length?`<h3>Dates</h3><div class="split">${x.list.map(i=>`<div><span>${esc(nice(i.date))}</span><span class="${i.left&&i.date<today()?'err':''}">${i.left?esc(money(i.left))+(i.date<today()?', late':''):'Paid'}</span></div>`).join('')}</div>`:''}
     ${P.length?`<h3>Payments</h3><div class="strips">${P.map(t=>`<button class="strip" style="background:var(--bg)" data-act="open" data-id="${esc(t.id)}"><span>${esc(nice(t.date))}</span>${M(t.amt)}</button>`).join('')}</div>`:''}${ERR}
-    <button data-act="eddebt" data-v="${x.d.dir}" data-id="${esc(id)}">Change the details</button>${x.left?`<button data-act="settle" data-id="${esc(id)}">Mark as settled</button>`:''}${delBtn('del',id,'Delete this debt'+(P.length?' and its payments':''))}`)},
+    <button data-act="eddebt" data-v="${x.d.dir}" data-id="${esc(id)}">Change the details</button>${x.left?`<button data-act="settle" data-id="${esc(id)}">Mark as settled</button>`:''}${delBtn('del',id,'Delete this debt'+(P.length?' and its payments':''))}`);addTalk('tx:'+id)},
   payDebt(id,amt){const x=debts().find(x=>x.t.id===id);if(!x)return close();const owe=x.d.dir==='owe',nx=x.list.find(i=>i.left);show(owe?'Pay '+x.d.who:x.d.who+' pays ~us~ back',`${fi('x_amt','Amount',(amt||nx?.left||x.left)/100,DEC)}${fs('x_bank',owe?'Take it from':'Put it into',bankOpts(),x.t.bank||mainBank().id)}${payBox('x',{acc:accDef(owe),...feeDef(accDef(owe))},owe)}<div id="cov"></div>${fi('x_date','Date',today(),'type="date"')}${ERR}<button class="pri" data-act="dopay" data-id="${esc(id)}">Save</button>`)},
   plan(type,id,pre={}){const p=id?S.plans.find(p=>p.id===id)||{}:pre,del=id?delBtn('rmplan',id,'Delete'):'';
     if(type==='rec')show(id?'Change bill':'Add a bill',`${fi('x_name','What is it?',p.name||'','placeholder="Rentals"')}${fi('x_amt','Amount',p.amt?p.amt/100:'',DEC)}${fs('x_bank','Paid from',bankOpts(),bank(p.bank)?.id||mainBank().id)}${fs('x_cat','Category',[['','Choose a category'],...catList()],cat(p.cat)?.id||'')}${fs('x_every','How often',[...EVERY,['once','Only once']],p.every||'month')}${fi('x_first',id?'Counted from':'Next date it is due',p.first||'','type="date"')}${fi('x_until','Last date (if it ends)',p.until||'','type="date"')}`+foot);
     if(type==='inc'){const nx=id&&incNext(p);show(id?'Income coming':'Add income coming',`${nx?`<button class="pri" data-act="ev" data-v="inc" data-id="${esc(id)}" data-d="${nx}">It has arrived</button>`:''}${fi('x_name','Where will it come from?',p.name||'','placeholder="Salary, or a customer’s name"')}${fi('x_amt','Amount you expect',p.amt?p.amt/100:'',DEC)}${fi('x_first',id&&p.every!=='once'?'Counted from':'When do you expect it?',p.first||'','type="date"')}${fs('x_every','How often',[['once','Only once'],...EVERY],p.every||'once')}${fi('x_until','Last date (if it ends)',p.until||'','type="date"')}${many()?fs('x_who','Whose income is it?',peopleOpts(),p.who||myId()):''}${fs('x_icat','Kind of income',INCATS.map(c=>[c.id,c.name]),p.icat||'work')}<small>It is not added to your banks or earnings until you mark it as received.</small>`+foot)}
     if(type==='pledge')show(id?'Change pledge':'Add a pledge',`${fi('x_name','What did ~we~ pledge for?',p.name||'','placeholder="Partnership"')}${planFields(p,[['rep','It repeats, with no set number'],['inst','A total, given in parts'],['once','A total, given on one date']])}${fi('x_until','Last date (if it ends)',p.until||'','type="date"')}${fi('x_amt','Amount',p.amt?p.amt/100:'',DEC)}${fi('x_pre','Already given before today’s app entries',p.pre?p.pre/100:'',DEC)}${fs('x_bank','Paid from',bankOpts(),bank(p.bank)?.id||bank('seeds')?.id||mainBank().id)}`+foot);
     if(type==='goal')show(id?'Change goal':'Add a goal',`${fi('x_name','What are ~we~ saving for?',p.name||'','placeholder="Vehicle"')}${fi('x_amt','How much does it cost?',p.amt?p.amt/100:'',DEC)}${fi('x_place','Where will ~we~ buy it? (if you know)',p.place||'','placeholder="Shop, person or web link"')}${fi('x_due','When do ~we~ want it?',p.due||'','type="date"')}${fs('x_bank','Usually take the money from',bankOpts(),bank(p.bank)?.id||bank('savings')?.id||mainBank().id)}<p id="x_sum"></p>`+foot);
-    if(id)$('dlg').querySelector('.db').insertAdjacentHTML('beforeend',del)},
-  pledge(id){const p=S.plans.find(p=>p.id===id);if(!p)return close();const s=pledgeSum(p),L=pledgeList(p).filter(x=>p.plan!=='rep'||x.left).slice(0,p.plan==='rep'?6:240),P=planPaid(id).sort((a,b)=>byDate(b,a));show(p.name,`<div><div class="big">${esc(pledgeState(s))}</div><small>${esc(pledgeText(p,s))}</small></div>${s.nx?`<button class="pri" data-act="ev" data-v="pledge" data-id="${esc(id)}">Give towards it</button>`:''}${p.plan==='rep'&&L.length?'<h3>Next dates</h3>':''}<div class="split">${L.map(i=>`<div><span>${esc(nice(i.date))}</span><span class="${i.left&&i.date<today()?'err':''}">${i.left?esc(money(i.left))+(i.date<today()?', late':''):'Given'}</span></div>`).join('')}</div>${P.length?`<h3>Given so far</h3><div class="strips">${P.map(entry).join('')}</div>`:''}<button data-act="plan" data-v="pledge" data-id="${esc(id)}">Change the details</button>`)},
+    if(id)$('dlg').querySelector('.db').insertAdjacentHTML('beforeend',del);if(id&&/^(rec|inc)$/.test(type))addTalk('plan:'+id)},
+  pledge(id){const p=S.plans.find(p=>p.id===id);if(!p)return close();const s=pledgeSum(p),L=pledgeList(p).filter(x=>p.plan!=='rep'||x.left).slice(0,p.plan==='rep'?6:240),P=planPaid(id).sort((a,b)=>byDate(b,a));show(p.name,`<div><div class="big">${esc(pledgeState(s))}</div><small>${esc(pledgeText(p,s))}</small></div>${s.nx?`<button class="pri" data-act="ev" data-v="pledge" data-id="${esc(id)}">Give towards it</button>`:''}${p.plan==='rep'&&L.length?'<h3>Next dates</h3>':''}<div class="split">${L.map(i=>`<div><span>${esc(nice(i.date))}</span><span class="${i.left&&i.date<today()?'err':''}">${i.left?esc(money(i.left))+(i.date<today()?', late':''):'Given'}</span></div>`).join('')}</div>${P.length?`<h3>Given so far</h3><div class="strips">${P.map(entry).join('')}</div>`:''}<button data-act="plan" data-v="pledge" data-id="${esc(id)}">Change the details</button>`);addTalk('plan:'+id)},
   goal(id){const g=S.plans.find(g=>g.id===id);if(!g)return close();const p=goalPace(g),got=goalGot(g),has=balances()['g:'+id]||0,B=balances();
     show(g.name,`<div><div class="big">${esc(money(got))}</div><small>of ${esc(money(g.amt))}, wanted by ${esc(nice(g.due))}</small>${g.place?`<p style="margin:8px 0 0;overflow-wrap:anywhere">Where to buy: ${/^https?:\/\//i.test(g.place)?`<a href="${esc(g.place)}" target="_blank" rel="noopener" style="color:inherit">${esc(g.place)}</a>`:esc(g.place)}</p>`:''}</div><div class="strips"><div class="strip" style="padding:0">${prog(got,g.amt)}</div></div>
     ${p.left?`<p>${esc(money(p.left))} to go. Put in ${esc(money(p.per))} a month to reach it on time.${p.still?` This month still needs ${esc(money(p.still))}.`:' This month is done.'}</p>${fi('x_amt','Amount to put in',p.still?p.still/100:'',DEC)}${fs('x_bank','Take it from',banks().map(b=>[b.id,b.name+', has '+money(B[b.id])]),bank(g.bank).id)}${ERR}<button class="pri" data-act="goalput" data-id="${esc(id)}">Put money into this goal</button>`:`<p>You have reached this goal.</p>${ERR}`}
-    ${has?`<button data-act="goalbuy" data-id="${esc(id)}">Spend it: ~we are~ buying it</button><button data-act="goalback" data-id="${esc(id)}">Return ${esc(money(has))} to ${esc(bank(g.bank).name)}</button>`:''}<button data-act="plan" data-v="goal" data-id="${esc(id)}">Change the details</button><button data-act="goalend" data-id="${esc(id)}">Finish this goal</button>`)},
+    ${has?`<button data-act="goalbuy" data-id="${esc(id)}">Spend it: ~we are~ buying it</button><button data-act="goalback" data-id="${esc(id)}">Return ${esc(money(has))} to ${esc(bank(g.bank).name)}</button>`:''}<button data-act="plan" data-v="goal" data-id="${esc(id)}">Change the details</button><button data-act="goalend" data-id="${esc(id)}">Finish this goal</button>`);addTalk('plan:'+id)},
   catd(id,per){const c=cat(id),O=all().filter(t=>t.kind==='out'&&t.date.startsWith(per)),l=O.filter(t=>isExp(t)&&(catTop(t.cat)?.id||'other')===id),T=sum(l);show(c?.name||'Other',`<div><div class="big">${esc(money(T))}</div><small>${pct(T/Math.max(1,sum(O))*100)} of all spending in ${esc(per.length>4?MON[+per.slice(5)-1]+' ':'')}${per.slice(0,4)}</small></div>${new Set(l.map(t=>t.cat)).size>1||kids(id).length?`<h3>By sub-category</h3><div style="background:var(--bg);border-radius:10px;padding:2px">${bars(group(l,t=>t.cat),k=>k===id?(kids(id).length?'Not sorted yet':c?.name||'Other'):cat(k)?.name||'Other')}</div>`:'<small>It has no sub-categories yet. Add them in Settings.</small>'}<button data-act="cat" data-id="${esc(id)}" data-v="${esc(per)}">See the entries</button>`)},
   acc(id){const a=place(id),b=pbal()[id]||0,c=usable(a,b),l=all().filter(t=>t.ch?.[id]).sort((x,y)=>byDate(y,x)),m=accFee(id);
     show(a.name,`<div><div class="big ${b<0?'neg':''}">${esc(money(b))}</div><small>${PT[a.type]} · ${esc(feeText(a))}</small></div>${c<b?`<p>You can really use ${esc(money(c))}. The rest is needed for the transfer charge.</p>`:''}${m?`<p>Monthly fee: ${esc(money(m.amt))} from Expenses.</p>`:''}
@@ -674,6 +771,16 @@ const WIN={
     ${id&&!c.off&&!c.parent?`<h3>Sub-categories</h3><div class="wrap">${kids(id).map(k=>`<button data-act="cated" data-id="${esc(k.id)}">${esc(k.name)}</button>`).join('')}<button data-act="addsub" data-id="${esc(id)}">Add one</button></div>`:''}
     ${id&&id!=='other'?`${c.off?`<p>${n} old entries still say “${esc(c.name)}”.</p>`:'<h3>Remove this category</h3>'}${fs('x_to',n?`Its ${n} past entries go to`:'Anything left goes to',to,c.parent||'other')}${c.off?ERR+`<button class="pri" data-act="rmcat" data-id="${esc(id)}">Move them</button><button data-act="uncat" data-id="${esc(id)}">Bring the category back</button>`:delBtn('rmcat',id,'Remove '+esc(c.name))}`:''}`)}
 };
+WIN.lock=id=>{const f=floor(id),b=balances()[id]||0,n=bank(id).name;
+  if(!joined().length)return show('Lock '+n,`<p>A lock needs two people: one asks, and the other one agrees. ${S.people.length>1?`${esc(names(others()))} has not joined yet.`:''}</p><button class="pri" data-act="sect" data-v="people">Invite someone in ~our~ family</button>`);
+  show(f?'Change the lock':'Lock '+n,`<p>${esc(n)} holds ${esc(money(b))}. Set the least it must keep. Nobody can spend or move money below that until ${many()&&joined().length===1?`the other one of you agrees`:'someone else agrees'}.</p>${fi('x_amt','Must always keep',f?f/100:b>0?b/100:'',DEC)}${f?`<small>You can raise it now. To lower it or take it off (0), ${esc(names(joined()))} has to agree.</small>`:'<small>It can be more than the bank holds now, as a target to fill.</small>'}${ERR}<button class="pri" data-act="savelock" data-id="${esc(id)}">Save</button>`)};
+WIN.asklock=(id,a)=>show('Ask to use locked money',`<p>${esc(bank(id).name)} holds ${esc(money(balances()[id]||0))}, and ${esc(money(floor(id)))} of it is locked. ${esc(names(joined()))} gets your request and can allow it or say no.</p>${fi('x_amt','How much locked money do you need?',a?a/100:'',DEC)}${fi('x_why','What is it for?','')}${ERR}<button class="pri" data-act="doask" data-id="${esc(id)}">Send the request</button>`);
+WIN.day=id=>{const d=S.days.find(d=>d.id===id);if(!d)return close();const mine=d.by===myId(),T=sum(d.items),s=sum(d.items,i=>daySpent(d,i));
+  show(`${mine?'Your':person(d.by)+'’s'} plan for ${dayName(d.date)}`,`<div><div class="big">${esc(money(T))}</div><small>${s?`${esc(money(s))} spent of what was planned`:'planned'}</small></div>${d.note?`<p class="note">${esc(d.note)}</p>`:''}<div class="strips">${d.items.map(i=>{const x=daySpent(d,i);return`<${mine&&!x?'button':'div'} class="strip" style="background:var(--bg)" ${mine&&!x?`data-act="dayrec" data-id="${esc(id)}" data-v="${esc(i.id)}"`:''}><span>${esc(i.what||'Other')}</span>${M(i.amt)}<small>${x?'Spent '+esc(money(x)):mine?'Tap when you have spent it':'Not spent yet'}</small></${mine&&!x?'button':'div'}>`}).join('')}</div>${mine?`<button data-act="dayed" data-id="${esc(id)}">Change this plan</button>`:''}`);addTalk('day:'+id)};
+WIN.dayEd=id=>{const d=S.days.find(d=>d.id===id),free=[0,1,2,3,4,5,6,7].map(n=>addDays(today(),n)).find(x=>!S.days.some(d=>d.id===dayId(x,myId())))||today();
+  show(d?`Your plan for ${dayName(d.date)}`:'Plan a day',`${d?'':fi('x_date','Which day?',free,`type="date" min="${today()}"`)}<div><small>What do you expect to spend on?</small><div id="dls2" class="stackf" style="gap:8px;margin-top:4px">${(d?d.items:[{},{},{}]).map(dayLine).join('')}</div></div><button data-act="dayline">Add another line</button><p id="x_sum" style="margin:0"></p>${fi('x_note','Note (if you want)',d?.note||'')}${many()?`<small>${esc(names(others()))} will see it and can like it or comment. No money moves until you record it.</small>`:'<small>No money moves until you record it.</small>'}${ERR}<button class="pri" data-act="saveday" data-id="${esc(id||'')}">Save the plan</button>${d?delBtn('rmday',id,'Delete this plan'):''}`);daySum()};
+WIN.days=()=>show('Day plans',`<div class="strips">${[...S.days].sort((a,b)=>a.date<b.date?1:-1).slice(0,90).map(d=>dayRow(d).replace('class="strip"','class="strip" style="background:var(--bg)"')).join('')||'<p class="dim">None yet.</p>'}</div>`);
+WIN.addfam=()=>show('Add a family member',`<p>They get their own sign-in and see the same records as you. You send them a link that works once.</p>${fi('x_name','Their name','')}${fi('x_tel','WhatsApp number (if you want)','','inputmode="tel" placeholder="263…"')}${ERR}<button class="pri" data-act="dofam">Make the invitation</button>`);
 const GU=[['','No guarantee, or not known'],['3m','3 months'],['6m','6 months'],['12m','1 year'],['24m','2 years'],['36m','3 years'],['60m','5 years'],['d','Until a date I choose']];
 WIN.ownEd=(id,tx)=>{const p=id?S.plans.find(p=>p.id===id):{},t=tx&&all().find(t=>t.id===tx)||{},d={date:today(),...(t.id&&{name:t.desc,amt:t.amt,place:t.place,date:t.date,rc:t.rc}),...p};
   S.own={id,rc:[...(d.rc||[])],tx:p.tx||tx||''};
@@ -690,8 +797,8 @@ async function saveOwn(id){const o=S.own,p=id?planDoc(id):{},n=val('x_name'),a=v
 async function shareOwn(p){const text=ownText(p),files=[];for(const r of p.rc||[])files.push(await cloud.file(r.id,p.name.replace(/[^\w-]+/g,'-')||'receipt'));const d={text,...(files.length&&{files})};
   if(navigator.canShare?.(d))return navigator.share(d).catch(e=>{if(e.name!=='AbortError')throw e});window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank','noopener')}
 WIN.reset=k=>{const ck=(i,t,on)=>`<label class="ck"><input type="checkbox" id="x_${i}" ${on?'checked':''}>${t}</label>`,h=S.hist.length,d=debts().filter(x=>x.left).length,p=S.plans.filter(p=>!p.closed&&p.type!=='own'&&!p.id.startsWith('fee-')).length;
-  show(k==='all'?'Start from scratch':'Reset figures only',(k==='all'?`<p>This clears all ${S.tx.length+h} entries, and your banks, percentages, places, categories, bills, expected income, pledges, goals, debts, assets and budgets. You then set the app up again, with tips on each step.</p>`
-  :`<p>This clears the ${S.tx.length} entries recorded in the app and sets every bank and place to zero. Tick what else to clear.</p><div>${h?ck('hist',`${h} past records, from the old sheet and CSV files`,1):''}${d?ck('debts',d===1?'1 open debt':d+' open debts',1):''}${p?ck('plans',`${p} bills, pledges, goals and expected income`):''}${Object.keys(S.bud).length?ck('bud','Yearly budgets'):''}</div><small>Anything you leave unticked stays. Bills go on from their next date, and pledges remember what was already given.</small>`)
+  show(k==='all'?'Start from scratch':'Reset figures only',(k==='all'?`<p>This clears all ${S.tx.length+h} entries, and your banks, percentages, places, categories, bills, expected income, pledges, goals, debts, assets, budgets, comments, locks and day plans. You then set the app up again, with tips on each step.</p>`
+  :`<p>This clears the ${S.tx.length} entries recorded in the app and sets every bank and place to zero. Day plans and requests for locked money go too, and locks stay. Tick what else to clear.</p><div>${h?ck('hist',`${h} past records, from the old sheet and CSV files`,1):''}${d?ck('debts',d===1?'1 open debt':d+' open debts',1):''}${p?ck('plans',`${p} bills, pledges, goals and expected income`):''}${Object.keys(S.bud).length?ck('bud','Yearly budgets'):''}</div><small>Anything you leave unticked stays. Bills go on from their next date, and pledges remember what was already given.</small>`)
   +`<p>This changes the app for ${many()?esc(S.people.map(p=>p.name).join(' and ')):'you'}. A copy is kept first, so you can bring everything back from this page.</p>${ERR}<button class="warn" data-act="doreset" data-v="${k}">${k==='all'?'Clear everything':'Clear the figures'}</button>`)};
 const foot=ERR+'<button class="pri" data-act="saveplan">Save</button>';
 /* Keeps the open window in step with what is typed. */
@@ -725,7 +832,7 @@ function saveRec(btn){
   const B=balances();for(const k in r)if(r[k]!==B[k])sp[k]=r[k]-B[k];
   if(!Object.keys(sp).length)return close();go(btn,async()=>{await addTx({kind:'move',date:today(),amt:0,desc:'Banks reconciled',split:sp});close();toast('Bank amounts saved')})}
 function gate(){
-  const as=cloud.as();if(as&&ready()&&S.uid&&!me()){cloud.asDone();const p=S.people.find(p=>p.id===as&&!p.uid);if(p){const x={uid:S.uid,seen:new Date().toISOString()};put('people',S.people.map(o=>o.id===as?{...o,...x}:o));db.doc('people/'+as).update(x).catch(()=>{});toast(`Welcome, ${p.name}`);return render(true)}}
+  const as=cloud.as();if(as&&ready()&&S.uid&&!me()){cloud.asDone();const p=S.people.find(p=>p.id===as&&!p.uid);if(p){const x={uid:S.uid,seen:now(),joined:now()};tellAll(`${p.name} joined`);put('people',S.people.map(o=>o.id===as?{...o,...x}:o));db.doc('people/'+as).update(x).catch(()=>{});toast(`Welcome, ${p.name}`);return render(true)}}
   if(!ready()||!S.uid||me()||$('dlg').open||S.skip)return;const free=S.people.filter(p=>!p.uid);
   show('Who is using this?',`<p>Choose once. The app then knows whose income and spending it is.</p><label>I am<select id="g_p">${opts([...free.map(p=>[p.id,p.name]),['','Someone else']],free[0]?.id||'')}</select></label><label>Name to show<input id="g_n" value="${esc(free[0]?.name||'')}"></label>${ERR}<button class="pri" data-act="iam">Continue</button>`)}
 
@@ -832,8 +939,8 @@ const redo=()=>{S.dirty=false;close();render(true)};
 async function savePlan(id,d){const ref=id?db.doc('plans/'+id):S.ref??=db.collection('plans').doc();await ref.set(d);put('plans',[...S.plans.filter(p=>p.id!==ref.id),{...d,id:ref.id}])}
 const planDoc=id=>{const{id:_,...d}=S.plans.find(p=>p.id===id);return d};
 async function rmPlan(id){await db.doc('plans/'+id).delete();put('plans',S.plans.filter(p=>p.id!==id))}
-const link=async(b,kind,x,text)=>{b.disabled=true;const was=b.textContent;b.textContent='Making the link';try{const u=await cloud.invite(kind,x);S.link=text+'\n'+u;show('Your link is ready',`<p>${esc(x.for)} It works once, for one week.</p><p class="note" style="overflow-wrap:anywhere">${esc(u)}</p><a class="pri" href="https://wa.me/${x.phone||''}?text=${encodeURIComponent(S.link)}" target="_blank" rel="noopener">Send on WhatsApp</a><button data-act="copylink">Copy the link</button>`)}catch{toast('The link was not made. Check your connection and try again.')}finally{b.disabled=false;b.textContent=was}};
-const pushState=()=>cloud.push.isOn().then(v=>{if(S.pushOn!==v){S.pushOn=v;if(S.tab==='set'&&S.sp==='phone')render(true)}});
+const link=async(b,kind,x,text)=>{b.disabled=true;const was=b.textContent;b.textContent='Making the link';try{const u=await cloud.invite(kind,x);S.link=text+'\n'+u;show('Your link is ready',`<p>${esc(x.for)} It works once, for one week.</p><p class="note" style="overflow-wrap:anywhere">${esc(u)}</p><a class="pri" href="https://wa.me/${x.phone||''}?text=${encodeURIComponent(S.link)}" target="_blank" rel="noopener">Send on WhatsApp</a><button data-act="copylink">Copy the link</button>`);return true}catch{toast('The link was not made. Check your connection and try again.')}finally{b.disabled=false;b.textContent=was}};
+const pushState=()=>cloud.push.isOn().then(v=>{if(S.pushOn!==v){S.pushOn=v;if(S.tab==='news'||(S.tab==='set'&&S.sp==='phone'))render(true)}});
 const newPerson=()=>{const p={name:'',phone:'',order:S.people.length+1},id='p'+Date.now().toString(36);return db.doc('people/'+id).set(p).then(()=>put('people',[...S.people.filter(x=>x.id!==id),{...p,id}]))};
 const keepNames=()=>{const v=S.people.map(p=>[p.id,$('pn_'+p.id)?.value,$('pp_'+p.id)?.value]),c=val('s_cur');return()=>{for(const[i,n,h]of v){if($('pn_'+i)&&n!=null)$('pn_'+i).value=n;if($('pp_'+i)&&h!=null)$('pp_'+i).value=h}if($('s_cur')&&c)$('s_cur').value=c}};
 const wizTpl=k=>setWrite(d=>{d.banks=SPLITS[k][1]()}).then(()=>render(true),x=>toast(wmsg(x)));
@@ -860,20 +967,40 @@ const act={
   rmown:(e,b)=>{if(sure(b,'Tap again to delete for good'))go(b,async()=>{await rmPlan(e.id);close();toast('Deleted')})},
   ownend:(e,b)=>go(b,async()=>{const d=planDoc(e.id);if(d.closed)delete d.closed;else d.closed=true;await savePlan(e.id,d);close();toast(d.closed?'Moved to the end of the list':'Back in the list')}),
   shareown:(e,b)=>{b.disabled=true;b.textContent='Getting the receipt';const p=S.plans.find(p=>p.id===e.id);shareOwn(p).catch(()=>toast('The receipt could not be sent. Check your connection and try again.')).finally(()=>{b.disabled=false;b.textContent='Send the details and receipt'})},
-  sect:e=>{S.sp=e.v;if(e.v==='phone')pushState();S.dirty=false;scrollTo(0,0);if(e.v==='reset'){S.baks=null;S.ops=null;loadCopies()}render(true)},
+  news:()=>{S.newFrom=me()?.seen||'';S.nn=30;S.sp='';S.dirty=false;S.tab='news';markSeen();pushState();if($('dlg').open)close();scrollTo(0,0);render(true)},morenews:()=>{S.nn+=50;render(true)},
+  goto:e=>{const i=e.v.indexOf(':'),k=e.v.slice(0,i),v=e.v.slice(i+1);if(k==='bank')return win('bank',v);if(k==='tab')return act.tab({v});if(k==='sect'){S.tab='set';return act.sect({v})}const a=about(e.v);if(!a)return toast('It is not there any more.');a.open();if(e.t)$('dlg').querySelector('.talk')?.scrollIntoView({block:'center'})},
+  talk:(e,b)=>talking(b,async(on,el)=>{const i=el.querySelector('input'),text=i.value.trim();if(!text)return i.focus();await keep('talk',newId('c'),{on,by:myId(),at:now(),text});i.value='';const a=about(on,reader());tellAll(`${person(myId())} on ${a?.name||'an entry'}: “${text}”`)}),
+  untalk:(e,b)=>{if(sure(b,'Tap again to delete'))talking(b,()=>drop('talk',e.id))},
+  like:(e,b)=>talking(b,async on=>{const id='like_'+on+'_'+myId();if(S.talk.some(c=>c.id===id))return drop('talk',id);await keep('talk',id,{on,by:myId(),at:now(),like:true});tellAll(`${person(myId())} likes ${about(on,reader())?.name||'an entry'}`)}),
+  lock:e=>win('lock',e.id),asklock:e=>win('asklock',e.id),
+  savelock:(e,b)=>{const a=amtOf('x_amt'),f=floor(e.id),n=bank(e.id).name;if(!(a>=0))return fail('Enter the amount, or 0 for no lock.');if(a===f)return close();
+    go(b,async()=>{if(a<f){await sendAsk('lower',e.id,a,'');close();return toast(`${names(joined())} has to agree first. The lock stays until then.`)}await keep('locks',e.id,{amt:a,by:myId(),at:now()});tellAll(`${person(myId())} locked ${money(a)} in ${n}. Using it needs a yes from both of you.`);close();toast(`${money(a)} is locked in ${n}`)})},
+  doask:(e,b)=>{const a=amtOf('x_amt'),t=Math.min(floor(e.id),balances()[e.id]||0);if(!(a>0))return fail('Enter the amount.');if(a>t)return fail(`Only ${money(Math.max(0,t))} of locked money is there.`);go(b,async()=>{await sendAsk('use',e.id,a,val('x_why'));close();toast('Request sent to '+names(joined()))})},
+  askfor:async(e,b)=>{b.disabled=true;try{await sendAsk('use',e.id,+e.amt,val('f_desc')||val('x_name')||'');b.textContent=`Asked. Save this again when ${names(joined())} agrees.`}catch(x){b.disabled=false;b.textContent=typeof x==='string'?x:wmsg(x)}},
+  ans:async(e,b)=>{const a=S.asks.find(a=>a.id===e.id);if(!a||a.ans||a.closed||a.by===myId())return render(true);b.disabled=true;try{await change('asks',a.id,{ans:e.v,ansBy:myId(),ansAt:now()});tellAll(`${person(myId())} said ${e.v} to ${person(a.by)}, who ${askText(a)}.`);toast(e.v==='yes'?'Allowed':'You said no')}catch(x){b.disabled=false;toast(wmsg(x))}render(true)},
+  askend:async(e,b)=>{b.disabled=true;try{await change('asks',e.id,{closed:true});if($('dlg').open)close();toast('Cancelled')}catch(x){b.disabled=false;toast(wmsg(x))}render(true)},
+  dayv:e=>win('day',e.id),dayed:e=>win('dayEd',e.id||''),daysall:()=>win('days'),
+  dayline:()=>{$('dls2').insertAdjacentHTML('beforeend',dayLine());$('dls2').lastElementChild.querySelector('input').focus()},
+  dayrec:e=>{const i=S.days.find(d=>d.id===e.id)?.items.find(i=>i.id===e.v);if(i)form({desc:i.what,amt:i.amt?String(i.amt/100):'',dp:e.id+':'+i.id})},
+  saveday:(e,b)=>{const items=dayRead(),old=S.days.find(d=>d.id===e.id),date=old?.date||val('x_date');if(!date)return fail('Choose the day.');if(!old&&date<today())return fail('Choose today or a later day.');if(!items.length)return fail('Add at least one thing you expect to spend on.');if(items.some(i=>!(i.amt>=0)))return fail('Enter each amount as a number.');if(items.some(i=>!i.what))return fail('Say what each amount is for.');const id=e.id||dayId(date,myId());if(!old&&S.days.some(d=>d.id===id))return fail('You already have a plan for that day. Open it to change it.');
+    go(b,async()=>{await keep('days',id,{date,by:myId(),at:old?.at||now(),upd:now(),items,note:val('x_note')});tellAll(`${person(myId())} ${old?'changed the plan':'plans'} to spend ${money(sum(items))} ${dayOn(date)}: ${items.map(i=>i.what).join(', ')}.`);close();toast('Plan saved')})},
+  rmday:(e,b)=>{if(!sure(b))return;go(b,async()=>{await drop('days',e.id);await dropTalk('day:'+e.id);close();toast('Deleted')})},
+  addfam:()=>win('addfam'),
+  dofam:(e,b)=>{const name=val('x_name'),phone=val('x_tel').replace(/\D/g,'');if(!name)return fail('Type their name.');if(S.people.some(p=>low(p.name)===low(name)))return fail('Someone with this name is already on the list.');
+    go(b,async()=>{const id=newId('p');await keep('people',id,{name,phone,order:S.people.length+1});S.tab='set';S.sp='people';S.dirty=false;render(true);if(!await act.invite({v:'join',id},b))close()})},
+  sect:e=>{if($('dlg').open){close();S.tab='set'}S.sp=e.v;if(e.v==='phone')pushState();S.dirty=false;scrollTo(0,0);if(e.v==='reset'){S.baks=null;S.ops=null;loadCopies()}render(true)},
   reset:e=>{S.ops=null;win('reset',e.v)},doreset:(e,b)=>{if(!pending(e.v)&&!sure(b,'Tap again to clear'))return;go(b,()=>doReset(e.v,b))},
   unreset:(e,b)=>{if(!pending(e.id)&&!sure(b,'Tap again to bring it back'))return;go(b,()=>bringBack(e.id,b))},
   rmcopy:(e,b)=>{if(!sure(b,'Tap again to delete for good'))return;go(b,async()=>{await dropCopy(e.id);await loadCopies();toast('Copy deleted')})},
   undo:async(e,b)=>{b.disabled=true;await loadCopies();const c=S.baks[0];b.disabled=false;if(!c)return toast(S.baks.err?'The copy can’t be reached. Check your connection.':'There is no copy to bring back.');if(!sure(b,'Tap again to bring everything back'))return;go(b,()=>bringBack(c.id,b))},
   wnext:(e,b)=>wizGo(b,S.set.guide?STEPS[STEPS.findIndex(s=>s[0]===S.set.setup)+1]?.[0]:''),wback:(e,b)=>wizGo(b,STEPS[STEPS.findIndex(s=>s[0]===S.set.setup)-1][0]),
   bill:e=>{const[name,c,every='month']=BILLS[+e.v];win('plan','rec','',{name,cat:cat(c)?.id||'other',bank:mainBank().id,every,first:addDays(today(),1)})},addsub:e=>win('catEd','',e.id),
-  tab:e=>{if(S.tab!==e.v||e.v==='set')S.dirty=false;S.sp='';if(S.pv==='need')S.pv='cal';S.tab=e.v;scrollTo(0,0);render(true)},
+  tab:e=>{if(S.tab==='news')markSeen();if(S.tab!==e.v||e.v==='set')S.dirty=false;S.sp='';if(S.pv==='need')S.pv='cal';S.tab=e.v;scrollTo(0,0);render(true)},
   add:()=>form({}),income:()=>form({kind:'in'}),pay:e=>{const o=bank(e.id).inv?sum(invoices(e.id),i=>i.amt-i.paid):0;form({bank:e.id,desc:bank(e.id).main?'':bank(e.id).name,amt:o>0?String(o/100):''})},
   close,open:e=>open(e.id),bank:e=>win('bank',e.id),cover:e=>win('cover',e.id),kind:e=>{readForm();const f=S.form;if(f.kind!==e.v&&!f.id){f.acc=accDef(e.v==='out');Object.assign(f,feeDef(f.acc))}if(f.kind!==e.v){f.plan='';f.occ='';f.more=false}f.kind=e.v;drawForm()},save:(e,b)=>save(b),
   rmrc:e=>{holder().rc.splice(+e.v,1);thumbs()},
   conv:e=>{const t=all().find(t=>t.id===e.id);form({...fromTx(t),kind:e.v})},
-  del:(e,b)=>{if(!sure(b,'Tap again to delete for good'))return;const id=e.id||S.form.id,t=all().find(t=>t.id===id);go(b,async()=>{if(t.hist)await histWrite(id,()=>[]);else await rmTx([...(t.kind==='debt'?all().filter(p=>p.kind==='pay'&&p.debtId===id).map(p=>p.id):[]),...repaid(id).map(r=>r.id),id]);close();toast('Deleted')})},
-  seen:async()=>{const p=me();try{await db.doc('people/'+p.id).update({seen:new Date().toISOString()})}catch(x){toast(wmsg(x))}},
+  del:(e,b)=>{if(!sure(b,'Tap again to delete for good'))return;const id=e.id||S.form.id,t=all().find(t=>t.id===id);go(b,async()=>{if(t.hist){await histWrite(id,()=>[]);await dropTalk('tx:'+id)}else await rmTx([...(t.kind==='debt'?all().filter(p=>p.kind==='pay'&&p.debtId===id).map(p=>p.id):[]),...repaid(id).map(r=>r.id),id]);close();toast('Deleted')})},
   more:()=>{S.f.n+=120;$('rows').innerHTML=rows()},
   per:e=>{S.per=e.v;render(true)},plan2:e=>{S.plan=e.v;S.dirty=false;render(true)},ym:e=>{S.ym=S.ym===e.v?'':e.v;render(true)},
   need:()=>{S.pv='need';S.tab='plans';scrollTo(0,0);render(true)},nd:e=>{S.nd=e.v;render(true)},
@@ -897,7 +1024,7 @@ const act={
         /* When a repeating pledge changes, dates already given for stay settled. */
         if(d.plan==='rep'&&old.plan==='rep'){const o={...old,id},paid=sum(planPaid(id));if(raw_!==old.first)d.skip=sum(planPaid(id).filter(t=>t.date<d.first));else if(old.amt!==a||old.every!==d.every){const nx=pledgeList(o).find(x=>x.left);if(nx){d.first=d.every==='end'?step(nx.date,0,'end'):nx.date;d.skip=paid-(nx.amt-nx.left)}}}}if(type==='goal'){d.place=val('x_place');d.due=val('x_due');if(!d.due)throw'Choose the date.'}}catch(m){return fail(m)}
     go(b,async()=>{await savePlan(id,d);close();toast('Saved')})},
-  rmplan:(e,b)=>{if(balances()['g:'+e.id]>0)return fail('This goal still holds money. Return it to a bank first.');if(!sure(b,'Tap again to delete'))return;go(b,async()=>{await db.doc('plans/'+e.id).delete();put('plans',S.plans.filter(p=>p.id!==e.id));close();toast('Deleted')})},
+  rmplan:(e,b)=>{if(balances()['g:'+e.id]>0)return fail('This goal still holds money. Return it to a bank first.');if(!sure(b,'Tap again to delete'))return;go(b,async()=>{await db.doc('plans/'+e.id).delete();put('plans',S.plans.filter(p=>p.id!==e.id));await dropTalk('plan:'+e.id);close();toast('Deleted')})},
   goalput:(e,b)=>{const a=amtOf('x_amt'),f=val('x_bank'),B=balances();if(!(a>0))return fail('Enter the amount.');if(a>(B[f]||0))return fail(`${bank(f).name} has only ${money(B[f])}. Choose another bank or a smaller amount.`);go(b,async()=>saved(await addTx({kind:'goal',goal:e.id,date:today(),amt:a,bank:f,desc:'To goal: '+S.plans.find(g=>g.id===e.id).name,split:{[f]:-a,['g:'+e.id]:a}})))},
   goalback:(e,b)=>{if(!sure(b))return;const g=S.plans.find(g=>g.id===e.id),a=balances()['g:'+e.id],t=bank(g.bank).id;go(b,async()=>{await addTx({kind:'goal',back:true,goal:e.id,date:today(),amt:a,bank:t,desc:'Back from goal: '+g.name,split:{[t]:a,['g:'+e.id]:-a}});close();toast('Returned to '+bank(t).name)})},
   goalbuy:e=>{const g=S.plans.find(g=>g.id===e.id);form({bank:'g:'+e.id,desc:g.name,place:g.place||'',keep:true,amt:String(balances()['g:'+e.id]/100)})},
@@ -936,7 +1063,7 @@ const act={
   banked:e=>win('bankEd',e.id||''),cated:e=>win('catEd',e.id||''),
   savebank:(e,b)=>{const l=draftBanks(),n=val('x_name'),sig=l=>JSON.stringify(l.filter(b=>!b.off).map(b=>[b.id,b.pct,b.of]));if(!n)return fail('Give the bank a name.');if(banks().some(x=>x.id!==e.id&&low(x.name)===low(n)))return fail('Another bank already has this name.');const er=badPct(l);if(er)return fail(er);const ch=sig(l)!==sig(S.set.banks);
     go(b,async()=>{await setWrite(d=>{d.banks=l});redo();toast('Saved everywhere');if(ch&&banks().some(b=>balances()[b.id]))recon('New income follows the new percentages. The money already in the banks has not moved. Close this to leave it, share it again, or type the amounts.')})},
-  rmbank:(e,b)=>{if(!sure(b))return;const to=val('x_to');go(b,async()=>{await setWrite(d=>{Object.assign(d.banks.find(x=>x.id===e.id),{off:true,to})});redo();toast('Removed. Its money and entries are now in '+bank(to).name)})},
+  rmbank:(e,b)=>{if(floor(e.id))return fail('This bank is locked. Take the lock off first.');if(!sure(b))return;const to=val('x_to');go(b,async()=>{await setWrite(d=>{Object.assign(d.banks.find(x=>x.id===e.id),{off:true,to})});redo();toast('Removed. Its money and entries are now in '+bank(to).name)})},
   savecat:(e,b)=>{const n=val('x_name'),par=val('x_par');if(!n)return fail('Give the category a name.');if(S.set.cats.some(c=>!c.off&&c.id!==e.id&&low(c.name)===low(n)&&(c.parent||'')===par))return fail('That name is already there.');
     go(b,async()=>{const nid='c'+Date.now().toString(36);await setWrite(d=>{let c=d.cats.find(c=>c.id===e.id);if(!c)d.cats.push(c={id:nid});c.name=n;if(par)c.parent=par;else delete c.parent});redo();toast('Saved everywhere')})},
   rmcat:(e,b)=>{const off=S.set.cats.find(c=>c.id===e.id).off;if(!off&&!sure(b))return;const to=val('x_to');go(b,async()=>{await setWrite(d=>{const c=d.cats.find(c=>c.id===e.id);if(to.startsWith('under:')){delete c.off;delete c.to;c.parent=to.slice(6)}else{c.off=true;c.to=to;const t=d.cats.find(x=>x.id===to);for(const k of d.cats)if(k.parent===c.id)k.parent=t.parent||t.id}});redo();toast('Done. Past entries have moved too')})},
@@ -956,6 +1083,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 $('dlg').addEventListener('cancel',e=>{e.preventDefault();close()});
 document.addEventListener('input',e=>{const t=e.target,i=t.id;
   if(/^[fx]_acc$/.test(i)&&$(i[0]+'_feev')){const d=feeDef(t.value);$(i[0]+'_feev').value=d.feev;$(i[0]+'_feet').value=d.feet}
+  if(t.closest('.dl'))return daySum();
   if(i==='oq'){S.oq=t.value;$('ownl').innerHTML=ownRows()}
   else if(i==='q'){S.f.q=t.value;S.f.n=80;$('rows').innerHTML=rows()}
   else if(t.dataset.cat||i==='b_inc'){S.dirty=true;budSum()}
@@ -984,17 +1112,22 @@ document.addEventListener('change',e=>{const t=e.target,k={fm:'m',fw:'who',fb:'b
   else if(t.id==='full'&&t.files.length){const f=t.files[0];t.value='';fail('');firstCopy(f).catch(x=>{$('ferr').className='err';fail(typeof x==='string'?x:'The connection stopped partway. Choose the file again to carry on.')})}
   else if(t.id==='copyf'&&t.files.length){const f=t.files[0];t.value='';toast('Reading the copy…');laterCopy(f).catch(x=>toast(typeof x==='string'?x:wmsg(x)))}});
 
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='tk'){e.preventDefault();e.target.parentNode.querySelector('[data-act=talk]').click()}});
+/* A phone notification opens the page that lists them all. */
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='news'&&ready()&&!S.set.setup)act.news()});
+
 /* ---------- saved data ---------- */
 async function start(){
   cloud.onlate=v=>{S.late=v;render()};cloud.oninstall=()=>{if(S.tab==='set'&&S.sp==='phone')render(true)};
   const use=cloud.use;
   const[d,u,a,x]=await Promise.all([use('db'),use('user'),use('assets'),use('downloads')]);db=d;assets=a;dl=x;
   S.uid=await u.id();
-  const timer=setTimeout(()=>{S.late=true;render()},10000);let once=false;
+  const timer=setTimeout(()=>{S.late=true;render()},10000);let once=false,toNews=location.hash==='#news',heard=null;const opened=now();if(toNews)history.replaceState(null,'',location.pathname);
   const got=s=>{if(!s.metadata.fromCache&&ready()){clearTimeout(timer);S.late=false}
     render(!once&&ready());
     if(ready())once=true;
-    if(!s.metadata.fromCache)gate()};
+    if(toNews&&ready()&&me()&&!s.metadata.fromCache){toNews=false;if(!S.set.setup)act.news()}
+    if(!s.metadata.fromCache){if(ready())hear();gate()}};
   const bad=e=>{clearTimeout(timer);S.err='The connection to your records stopped. Close this page and open it again.';if(ready())toast(S.err);else render()};
   const docs=s=>s.docs.map(d=>({...d.data(),id:d.id}));
   db.doc('settings/main').onSnapshot(s=>{if(s.exists)put('set',s.data());else if(!s.metadata.fromCache)S.set=false;got(s)},bad);
@@ -1002,6 +1135,9 @@ async function start(){
   db.collection('budgets').onSnapshot(s=>{put('bud',Object.fromEntries(docs(s).map(b=>[b.id,b])));got(s)},bad);
   db.collection('plans').onSnapshot(s=>{put('plans',docs(s));got(s)},bad);
   db.collection('history').onSnapshot(s=>{S.imps=batches(s.docs);put('hist',s.docs.flatMap(d=>(d.data().rows||[]).map(r=>({who:'p1',...r,date:r.d,hist:true,doc:d.id}))));got(s)},bad);
+  /* Says what others just did while the app is open. New entries have their own message below. */
+  const hear=()=>{const F=feed().filter(x=>!x.tx&&x.at>opened),had=heard;heard=new Set(F.map(x=>x.key+x.at));if(had&&me()){const l=F.filter(x=>!had.has(x.key+x.at));if(l.length&&l.length<4)toast(l[0].text)}};
+  for(const c of['talk','locks','asks','days','notices'])db.collection(c).onSnapshot(s=>{put(c,docs(s));if(c==='talk'&&$('dlg').open)reTalk();got(s)},bad);
   db.collection('tx').onSnapshot(s=>{put('tx',docs(s));
     if(!s.metadata.fromCache){const m=me()?.id;if(known&&m&&S.tx.filter(t=>!known.has(t.id)).length<4)for(const t of S.tx)if(!known.has(t.id)&&t.by!==m&&ready())toast(t.kind==='move'?'The banks were reconciled':say(norm(t)));known=new Set(S.tx.map(t=>t.id))}
     got(s)},bad)}
