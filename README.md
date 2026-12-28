@@ -19,6 +19,8 @@ The app is plain HTML, CSS and JavaScript with no build step. Records are kept i
 
 Every person or family has a home of its own. Rules inside the database check each request, so nobody can read or change another home's records or receipts, even with the publishable key, which is public by design. Never put a secret key in `config.js`.
 
+A pocket is for a helper or a child. Its sign-in belongs to a home but gets no record of it: the same rules turn it away from everything, receipts included. What it sees comes from the `family` function, which picks out that one pocket field by field (`usePocket`). When you add something to the function, check that it still turns pockets away.
+
 The person who owns the Supabase project can open the whole database from the Supabase dashboard. Tell the people you invite.
 
 ## Good to know
@@ -29,6 +31,8 @@ The person who owns the Supabase project can open the whole database from the Su
 - When a change is one people will notice, first add a line about it to `updates.json`, newest first, in words they would use. People see the lines they don't have yet on the card that offers the new version. Don't reword old lines, because a changed line counts as new.
 
 - Tips are in `guide.js`. The instructions on the help page, and their search, are in `help.js`. When a button or a step in the app changes, change its instructions too, then run `node tools/check-help.mjs`. It lists every button name in the instructions that the app no longer has. The number on the page “Support Trac€” is in `config.js`. Take that line out to hide the page.
+- When `supabase/setup.sql` changes, run all of it again in the SQL editor, before deploying the function that needs it. It keeps every record.
+- The page for someone with a pocket, and its help, are in `pocket.js`.
 - After changing `supabase/functions/family`, deploy it again. Pushing to GitHub does not do that.
 
 ## Parts made by others

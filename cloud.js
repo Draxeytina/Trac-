@@ -2,7 +2,7 @@
    The app in app.js only talks to window.cloud, so it never needs to know where things are stored. */
 {
 const conf = window.FAMILY, $ = i => document.getElementById(i);
-const WATCHED = ['settings', 'people', 'tx', 'history', 'budgets', 'plans', 'gifts', 'talk', 'locks', 'asks', 'days', 'notices', 'chat'];
+const WATCHED = ['settings', 'people', 'tx', 'history', 'budgets', 'plans', 'gifts', 'talk', 'locks', 'asks', 'days', 'notices', 'chat', 'pockets', 'wants'];
 const PAGE = 500, TALK = 200, ME = 'family-me', HOME = 'family-home', AS = 'family-as';
 const sb = window.supabase.createClient(conf.url, conf.key, { auth: { storageKey: 'family-auth', detectSessionInUrl: false } });
 const cloud = window.cloud = { late: false, onlate: null };
@@ -147,7 +147,10 @@ const downloads = {
 
 /* The one function that runs on the server: invitations and notifications. */
 async function family(body) { const { data, error } = await sb.functions.invoke('family', { body }); if (error) throw error; return data }
-cloud.invite = async (kind, x = {}) => { const { code } = await family({ op: 'invite', kind, user: x.user }); return location.href.split('#')[0].split('?')[0] + '#join=' + code + (x.as ? '&as=' + encodeURIComponent(x.as) : '') };
+cloud.invite = async (kind, x = {}) => { const { code } = await family({ op: 'invite', kind, user: x.user, pocket: x.pocket }); if (!code) throw 0; return location.href.split('#')[0].split('?')[0] + '#join=' + code + (x.as ? '&as=' + encodeURIComponent(x.as) : '') };
+/* A pocket is for a helper or a child. The family tells them things and switches their sign-in off. */
+cloud.pocketTell = (pocket, text) => family({ op: 'pockettell', pocket, text }).catch(() => {});
+cloud.pocketEnd = async pocket => { const r = await family({ op: 'pocketend', pocket }); if (r.problem) throw r.problem };
 
 /* Proof of a gift to the developer, and the developer's thank-you. The two homes never see each other's records. */
 cloud.support = gift => family({ op: 'support', gift });
@@ -218,8 +221,8 @@ async function welcome(code, inside) {
   page(`${title}<p class="dim">Opening your invitation…</p>`);
   let look; for (;;) try { look = await family({ op: 'join', code }); break } catch { await say('The invitation can’t be opened. Check your connection.', 'Try again') }
   if (look.problem) return say(look.problem);
-  const pw = look.kind === 'password';
-  page(`${title}<p>${pw ? 'Choose a new password.' : look.kind === 'new' ? 'You are invited to keep your own records here, on your own or with your family. Nobody else can see them.' : 'You are invited to share the family’s records. Choose how you will sign in.'}</p>
+  const pw = look.kind === 'password', own = look.kind === 'pocket';
+  page(`${title}<p>${pw ? 'Choose a new password.' : own ? 'You are invited to keep track of the money you are given and what you buy with it. Choose how you will sign in.' : look.kind === 'new' ? 'You are invited to keep your own records here, on your own or with your family. Nobody else can see them.' : 'You are invited to share the family’s records. Choose how you will sign in.'}</p>
   <form id="si" class="panel stackf">${pw ? '' : '<label>Email<input id="si_e" type="email" autocomplete="username" required></label>'}<label>New password, at least 8 characters<input id="si_p" type="password" autocomplete="new-password" minlength="8" required></label>
   <p id="si_m" class="err" role="alert" hidden></p><button class="pri">${pw ? 'Save the password' : 'Start'}</button></form>`);
   return new Promise(ok => $('si').addEventListener('submit', async e => {
@@ -232,11 +235,21 @@ async function welcome(code, inside) {
     } catch { bad('This did not go through. Check your connection and try again.') }
   }));
 }
-async function forget() { out = true; uid = null; clearTimeout(keepT); store.clear(); links.clear(); for (const k of [ME, HOME, AS, 'family-push', 'family-tips', 'family-tips-off', 'family-copy']) localStorage.removeItem(k); await local.clear() }
+async function forget() { out = true; uid = null; clearTimeout(keepT); store.clear(); links.clear(); for (const k of [ME, HOME, AS, 'family-push', 'family-tips', 'family-tips-off', 'family-copy', 'family-pocket']) localStorage.removeItem(k); await local.clear() }
 cloud.signOut = async () => { await push.off().catch(() => {}); await forget(); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); location.reload() };
 cloud.password = async p => { const { error } = await sb.auth.updateUser({ password: p }); if (error) throw error.code === 'weak_password' ? 'Choose a longer password.' : error.code === 'same_password' ? 'That is already your password.' : error.code === 'reauthentication_needed' ? 'Sign out, sign in again, then change it.' : 'The password was not changed. Check your connection and try again.' };
 
-async function findHome(id) { const m = await ask(sb.from('members').select('home,homes(owner)').eq('user_id', id).maybeSingle()); return m && { id: m.home, owner: !!m.homes?.owner } }
+async function findHome(id) {
+  const look = f => sb.from('members').select(f).eq('user_id', id).maybeSingle(); let r = await look('home,pocket,homes(owner)');
+  /* A database that has not run the newest setup.sql has no pockets yet. */
+  if (r.error?.code === '42703') r = await look('home,homes(owner)');
+  const m = await ask(r); return m && { id: m.home, owner: !!m.homes?.owner, ...(m.pocket && { pocket: m.pocket }) }
+}
+/* A helper or child gets a page of their own instead of the app. The database gives them no records, so everything goes through the function. */
+function openPocket() {
+  cloud.pocket = async body => { const { data, error } = await sb.functions.invoke('family', { body: { op: 'pocket', ...body } }); if (error?.context?.status === 403) return { closed: true }; if (error) throw error; return data };
+  const e = document.createElement('script'); e.src = 'pocket.js'; e.onerror = () => { e.remove(); page('<p>The app could not be opened. Check your connection.</p><button id="si_a" class="pri">Try again</button>'); $('si_a').onclick = openPocket }; document.head.append(e);
+}
 /* Opens with what is on the phone straight away when someone is already signed in, then checks with the database. */
 const ready = (async () => {
   if (/YOUR-/.test(conf.url + conf.key)) { page('<div class="brand"><img src="icons/logo.svg" alt="" width="88" height="88"><h1>Trac€</h1></div><p>This copy of the app is not connected to a database yet. The steps are in the README file.</p>'); return new Promise(() => {}) }
@@ -259,6 +272,7 @@ const ready = (async () => {
   sb.auth.onAuthStateChange(e => { if (e === 'SIGNED_OUT' && !out) forget().then(() => location.reload()) });
   /* Signed out for good while the app was closed, for example because the password was changed. */
   sb.auth.getSession().then(({ data, error }) => { if (!data.session && !error && !out) forget().then(() => location.reload()) });
+  if (h.pocket) { openPocket(); return new Promise(() => {}) }
   listen(); refresh();
   addEventListener('online', refresh); addEventListener('offline', () => setLate(true));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() });

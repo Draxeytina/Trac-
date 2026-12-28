@@ -21,6 +21,10 @@ create table if not exists public.members (
   home uuid not null references public.homes (id) on delete cascade
 );
 create index if not exists members_home on public.members (home);
+-- A helper or a child signs in to one pocket and to nothing else. `pocket` is the id of that pocket.
+-- It is empty for everyone who shares the whole home.
+alter table public.members add column if not exists pocket text check (pocket ~ '^[a-z0-9]{1,40}$');
+create unique index if not exists one_sign_in_per_pocket on public.members (home, pocket) where pocket is not null;
 
 -- Invitations work once and stop after a week. Only a fingerprint of the code is kept.
 create table if not exists public.invites (
@@ -31,12 +35,17 @@ create table if not exists public.invites (
   expires_at timestamptz not null default now() + interval '7 days',
   used_at timestamptz
 );
+alter table public.invites add column if not exists pocket text;
+alter table public.invites drop constraint if exists invites_kind_check;
+alter table public.invites add constraint invites_kind_check check (kind in ('new', 'join', 'password', 'pocket') and (kind <> 'pocket' or (pocket is not null and home is not null)));
 
 -- Runs with the owner's rights, so the rules below can look up the caller's home
 -- without anyone being able to read or change the list itself.
+-- Someone who signs in to a pocket gets no home here, so every rule below turns them away: records, receipts,
+-- chat, saved copies and live updates. All they see comes from the family function, which picks out their own part.
 create or replace function private.my_home() returns uuid
 language sql stable security definer set search_path = ''
-as $$ select home from public.members where user_id = auth.uid() $$;
+as $$ select home from public.members where user_id = auth.uid() and pocket is null $$;
 revoke all on function private.my_home() from public, anon;
 grant execute on function private.my_home() to authenticated, service_role;
 
@@ -88,6 +97,18 @@ language sql security invoker set search_path = ''
 as $$ update public.docs set data = (data::jsonb || patch)::json
       where home = (select private.my_home()) and path = p returning rev $$;
 
+-- What one pocket holds, and its latest entries. Only the family function can ask.
+create or replace function public.pocket_book(h uuid, p text) returns json
+language sql stable security invoker set search_path = ''
+as $$
+  with mine as (
+    select substr(path, 4) as id, data, (data->'split'->>('k:' || p))::bigint as amt, updated_at from public.docs
+    where home = h and coll = 'tx' and data->'split'->>('k:' || p) is not null)
+  select json_build_object('has', coalesce((select sum(amt) from mine), 0), 'n', (select count(*) from mine),
+    'list', coalesce((select json_agg(json_build_object('id', id, 'amt', amt, 'data', data)) from
+      (select * from mine order by data->>'date' desc, data->>'at' desc limit 300) l), '[]'::json))
+$$;
+
 -- ---------- automatic notifications (only the family function can touch these) ----------
 create table if not exists public.push_subs (
   endpoint text primary key,
@@ -111,6 +132,9 @@ revoke all on function public.doc_merge(text, jsonb) from public, anon;
 grant select, insert, update, delete on public.docs to authenticated;
 grant select on public.homes, public.members to authenticated;
 grant execute on function public.doc_merge(text, jsonb) to authenticated;
+revoke all on function public.pocket_book(uuid, text) from public, anon, authenticated;
+grant execute on function public.pocket_book(uuid, text) to service_role;
+grant select, insert, update, delete on public.docs to service_role;
 grant select, insert, update, delete on public.homes, public.members, public.invites, public.push_subs, public.push_keys to service_role;
 
 -- ---------- receipts: a private store with one folder for each home ----------
