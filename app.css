@@ -35,7 +35,7 @@ label.ck{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--in
 .bar{grid-column:1/-1;height:6px;background:var(--bg);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--mark);border-radius:3px}.bar i.r{background:var(--red)}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.three .num{font-size:clamp(18px,5.6vw,26px);display:block}
 .due{background:var(--gold);color:var(--navy);border-radius:10px;padding:16px;margin:16px 0}.due small{color:inherit}.due .num{font-size:28px}
-.due button{background:var(--navy);color:#fff;border:0;font-weight:600}
+.due button{background:var(--navy);color:#fff;border:0;font-weight:600}.due .link{background:none;color:inherit;font-weight:400}
 nav{position:fixed;inset:auto 0 0 0;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:6px max(8px,calc(50vw - 380px)) calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
 nav button{border:0;background:none;padding:4px 0;font-size:12px;color:var(--dim);min-height:52px;display:grid;justify-items:center;gap:2px}
 nav button[aria-current=page]{color:var(--ink);font-weight:600}
@@ -49,6 +49,8 @@ main .seg{background:light-dark(#d6daec,#0a0e46)}
 .chart button[aria-pressed=true]{background:var(--bg);font-weight:600}
 .cols{display:flex;gap:2px;align-items:flex-end;justify-content:center;height:100%}.cols i{width:38%;max-width:14px;border-radius:3px 3px 0 0;background:var(--mark)}.cols i.in{background:var(--mark2)}
 .key{display:flex;gap:16px;font-size:14px;margin-bottom:8px}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--mark);margin-right:6px;vertical-align:-1px}.key i.in{background:var(--mark2)}
+/* The average line stands above the month letters: 4px over the bars and 22px under them belong to the buttons. */
+.earn{position:relative;margin-bottom:8px}.earn .cols i{width:62%;max-width:24px}.avgl{position:absolute;inset:auto 0 calc(22px + (100% - 26px)*var(--a));border-top:1.5px dashed var(--ink);pointer-events:none}.key i.avg{height:0;border-radius:0;background:none;border-top:1.5px dashed var(--ink);vertical-align:4px;width:18px}
 dialog{border:0;padding:0;background:var(--panel);color:var(--ink);width:min(560px,100%);max-width:100%;max-height:94%;border-radius:14px;margin:auto auto 0}
 @media(min-width:620px){dialog{margin:auto}}
 dialog::backdrop{background:#000a}
@@ -77,7 +79,7 @@ dialog::backdrop{background:#000a}
 .says{margin-top:16px;display:grid;gap:10px}.says p{margin:0}.says .link{text-align:left}
 .qa{border-bottom:1px solid var(--line)}.qa:last-child{border:0}.qa summary{cursor:pointer;font-weight:600;padding:12px 0}.qa ol{margin:0 0 12px;padding-left:24px}.qa li{margin:6px 0;padding-left:4px}.qa button{margin:0 0 16px}
 small.err:empty{display:none}summary{cursor:pointer;min-height:32px;font-size:15px}
-.bell{position:relative;border:0;background:none;padding:8px;min-width:44px}.bell svg{width:26px;height:26px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.bell b{position:absolute;top:0;right:-2px;min-width:20px;padding:0 5px;border-radius:10px;background:var(--red);color:light-dark(#fff,#0b0d0f);font-size:12px;line-height:20px;text-align:center}
+.bell{position:relative;border:0;background:none;padding:8px;min-width:44px}.shr{display:grid;place-items:center;min-width:44px}.shr svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.bell svg{width:26px;height:26px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.bell b{position:absolute;top:0;right:-2px;min-width:20px;padding:0 5px;border-radius:10px;background:var(--red);color:light-dark(#fff,#0b0d0f);font-size:12px;line-height:20px;text-align:center}
 nav button{position:relative}.dot{position:absolute;top:4px;left:calc(50% + 9px);width:10px;height:10px;border-radius:5px;background:var(--red)}
 .strip.new{box-shadow:inset 4px 0 var(--red)}.strip p{grid-column:1/-1;margin:0;white-space:pre-line}.strip>span:first-child{overflow-wrap:anywhere}
 .talk{border-top:1px solid var(--line);padding-top:14px}.cmt{background:var(--bg);border-radius:4px 10px 10px 10px;padding:8px 12px;margin-right:32px}.cmt.mine{margin:0 0 0 32px;border-radius:10px 4px 10px 10px}.cmt p{margin:0;overflow-wrap:anywhere}.cmt .link{min-height:32px;padding:2px 0;font-size:14px}
@@ -115,6 +117,11 @@ nav .add{order:-1;margin-bottom:12px;justify-content:center}.nb{order:-2}
 #upd{position:fixed;z-index:6;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));max-width:520px;max-height:60vh;overflow-y:auto;margin:auto;display:grid;gap:10px;background:var(--panel);border:2px solid var(--ink);border-radius:14px;padding:16px;box-shadow:0 8px 28px #0006}#upd ul{margin:0;padding-left:20px}#upd p{margin:0}
 body:has(#nav[hidden]) #upd{bottom:16px}
 @media(min-width:1000px){#upd,body:has(#nav[hidden]) #upd{left:auto;right:24px;bottom:24px;width:400px}}
+/* Reactions under a chat message, and the row of eight to choose from. */
+#chl .faces{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 0 0 -6px}#chl .mine .faces{margin-left:0}#chl .faces .link{margin-left:8px;min-height:36px}
+.face{min-width:40px;min-height:36px;padding:2px 8px;border-radius:18px;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:18px;line-height:1}.face b{font-size:13px;font-weight:600}.face[aria-pressed=true],.fpick [aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.face.add{border-color:transparent;background:none;color:var(--dim)}.face.add[aria-expanded=true]{color:var(--ink);background:var(--panel)}.face svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fpick{justify-self:start;width:100%;max-width:352px}.fpick.mine{justify-self:end}.fpick>div{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:3px}.fpick button{padding:0;border-color:transparent;background:none;border-radius:11px;font-size:24px;line-height:1}.fpick button:hover{background:var(--bg)}.fpick small{display:block;margin-top:4px}.fpick.mine small{text-align:right}
 /* The chat button sits at the side of the page. Its window covers a phone and stands beside the page on a wide screen. */
 #chatb{position:fixed;z-index:4;right:max(12px,calc(50vw - 440px));bottom:calc(84px + env(safe-area-inset-bottom,0px));width:52px;height:52px;padding:0;display:grid;place-items:center;border-radius:26px;background:var(--btn);color:var(--btnink);border:2px solid var(--bg)}
 #chatb svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#chatb b{position:absolute;top:-6px;right:-4px;min-width:22px;padding:0 5px;border-radius:11px;background:var(--red);color:light-dark(#fff,#0b0d0f);font-size:12px;line-height:22px;text-align:center}

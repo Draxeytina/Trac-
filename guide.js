@@ -115,6 +115,6 @@ function tips(k) {
 
 /* ---------- the help page: topics, each with questions and answers ---------- */
 /* Which help topic opens from each page. The answers are in help.js. */
-const TOPIC = { home: 'home', list: 'list', cal: 'plans', need: 'plans', debt: 'debts', pledge: 'giving', goal: 'giving', own: 'assets', day: 'day', look: 'phone', year: 'year', split: 'split', kept: 'charges', cats: 'cats', people: 'together', news: 'together', phone: 'phone', import: 'data', back: 'data', reset: 'data', support: 'about' };
+const TOPIC = { home: 'home', list: 'list', cal: 'plans', need: 'plans', debt: 'debts', pledge: 'giving', goal: 'giving', own: 'assets', day: 'day', look: 'phone', year: 'year', split: 'split', kept: 'charges', cats: 'cats', people: 'together', pockets: 'pockets', news: 'together', phone: 'phone', import: 'data', back: 'data', reset: 'data', support: 'about' };
 return { tips, TOPIC };
 })();
