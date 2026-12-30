@@ -417,15 +417,29 @@ const chatOn=()=>!!(ready()&&!S.set.setup&&many()&&me()),chatOpen=()=>$('chat').
 const chatNew=()=>{const m=me(),from=m?.chat||m?.joined||'';return m?S.chat.filter(c=>c.by!==m.id&&c.at>from):[]};
 function chatBtn(){const b=$('chatb'),on=chatOn(),n=on?chatNew().length:0;b.hidden=!on||chatOpen();if(!on&&chatOpen())$('chat').close();b.setAttribute('aria-label',`Chat${n?`, ${n} new`:''}`);b.innerHTML=BUBBLE+(n?`<b>${n>99?'99+':n}</b>`:'')}
 const chatEnd=()=>{const l=$('chl');return l.scrollHeight-l.scrollTop-l.clientHeight<40};
+const chatMsg=id=>[...$('chl').querySelectorAll('.cmt')].find(x=>x.dataset.m===id);
 /* What was read is kept as the time of the last message, so a phone with a wrong clock does not hide new ones. */
 function chatRead(){if(!chatOpen()||document.hidden||!chatEnd())return;const p=me(),l=chatNew();if(l.length){const chat=l.reduce((a,c)=>c.at>a?c.at:a,'');put('people',S.people.map(x=>x.id===p.id?{...x,chat}:x));db.doc('people/'+p.id).update({chat}).catch(()=>{})}$('chn').hidden=true}
+/* Reactions are kept on the message, one field for each person, so two people reacting at once never undo each other. */
+const FACES=[['👍','Thumbs up'],['❤️','Love'],['😂','Laughing'],['😮','Surprised'],['😢','Sad'],['🙏','Thank you'],['👏','Well done'],['🎉','Celebrate']];
+const SMILE='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="13.5" r="7.5"/><path d="M7.5 15.5a3.6 3.6 0 0 0 6 0M8 11.5v.01M13 11.5v.01M19.5 2v6M16.5 5h6"/></svg>';
+/* One phone notification for each message, also when someone changes their mind. */
+const FACED=new Set(),facing=new Set(),short=s=>s.length>120?s.slice(0,120)+'…':s;
+const faceOf=(c,id)=>FACES.some(([f])=>f===c['r_'+id])?c['r_'+id]:'',facesOf=c=>Object.keys(c).filter(k=>k.startsWith('r_')).map(k=>[k.slice(2),faceOf(c,k.slice(2))]).filter(x=>x[1]);
+const whoFace=l=>l.map(([p])=>p===myId()?'You':person(p)).join(', ');
+function faces(c){
+  const R=facesOf(c),mine=faceOf(c,myId()),open=S.rx===c.id,id=esc(c.id);
+  return{chips:FACES.map(([f,n])=>{const l=R.filter(x=>x[1]===f);return l.length?`<button class="face" data-act="face" data-id="${id}" data-v="${f}" aria-pressed="${f===mine}" aria-label="${n}, ${esc(whoFace(l))}">${f}${l.length>1?`<b>${l.length}</b>`:''}</button>`:''}).join('')+`<button class="face add" data-act="faces" data-id="${id}" aria-expanded="${open}" aria-label="React to this message">${SMILE}</button>`,
+    pick:open?`<div class="fpick${c.by===myId()?' mine':''}"><div role="group" aria-label="Choose a reaction">${FACES.map(([f,n])=>`<button data-act="face" data-id="${id}" data-v="${f}" aria-pressed="${f===mine}" aria-label="${n}">${f}</button>`).join('')}</div>${R.length?`<small>${R.map(x=>`${esc(whoFace([x]))} ${x[1]}`).join(' · ')}</small>`:''}</div>`:''}}
 function drawChat(end){
   if(!chatOpen()||!chatOn())return;
-  const l=$('chl'),stay=!end&&!chatEnd(),top=l.scrollTop,under=l.scrollHeight-top,L=[...S.chat].sort((a,b)=>a.at<b.at?-1:1),last=L.at(-1)?.id||'',away=others().filter(p=>!p.uid);let day='';
-  l.innerHTML=(cloud.older?'<button data-act="chatmore">Show earlier messages</button>':'')+L.map(c=>{const d=new Date(c.at),on=iso(d),mine=c.by===myId(),h=on===day?'':`<p class="day">${on===today()?'Today':esc(nice(on))}</p>`;day=on;
-    return`${h}<div class="cmt${mine?' mine':''}"><small>${esc(mine?'You':person(c.by))} · ${pad(d.getHours())}:${pad(d.getMinutes())}</small><p>${esc(c.text)}</p>${mine?`<button class="link" data-act="unchat" data-id="${esc(c.id)}">Delete</button>`:''}</div>`}).join('')
+  const l=$('chl'),stay=!end&&!chatEnd(),top=l.scrollTop,seen=[...l.querySelectorAll('.cmt')].find(x=>x.offsetTop+x.offsetHeight>l.offsetTop+top),from=seen?.offsetTop,on=l.contains(document.activeElement)&&document.activeElement.dataset,L=[...S.chat].sort((a,b)=>a.at<b.at?-1:1),away=others().filter(p=>!p.uid);let day='';
+  l.innerHTML=(cloud.older?'<button data-act="chatmore">Show earlier messages</button>':'')+L.map(c=>{const d=new Date(c.at),on=iso(d),mine=c.by===myId(),F=faces(c),h=on===day?'':`<p class="day">${on===today()?'Today':esc(nice(on))}</p>`;day=on;
+    return`${h}<div class="cmt${mine?' mine':''}" data-m="${esc(c.id)}"><small>${esc(mine?'You':person(c.by))} · ${pad(d.getHours())}:${pad(d.getMinutes())}</small><p>${esc(c.text)}</p><div class="faces">${F.chips}${mine?`<button class="link" data-act="unchat" data-id="${esc(c.id)}">Delete</button>`:''}</div></div>${F.pick}`}).join('')
     +(L.length?'':`<p class="dim">Nothing here yet. Write about anything. Everyone in your home can read it.</p>`)+(away.length?`<p class="dim">${esc(away.map(p=>p.name).join(' and '))} ${away.length>1?'have':'has'} not joined yet, and can read this after joining.</p>`:'');
-  l.scrollTop=!stay?l.scrollHeight:last===S.chatLast?l.scrollHeight-under:top;S.chatLast=last;
+  /* The message at the top of the window stays where it was, whatever was added above or below it. */
+  const same=stay&&seen&&chatMsg(seen.dataset.m);l.scrollTop=!stay?l.scrollHeight:same?top+same.offsetTop-from:top;
+  if(on?.id){const m=[...l.querySelectorAll('button')].filter(b=>b.dataset.id===on.id);(m.find(b=>b.dataset.act===on.act&&b.dataset.v===on.v)||m.find(b=>b.dataset.act==='faces'))?.focus({preventScroll:true})}
   $('chn').hidden=!stay||!chatNew().length;chatRead();chatBtn()}
 /* A phone's keyboard covers the bottom of the page, so the window follows the part that can be seen. */
 function chatFit(){const v=window.visualViewport,c=$('chat'),small=innerWidth<700;c.style.height=small&&v&&c.open?v.height+'px':'';c.style.top=small&&v&&c.open?v.offsetTop+'px':''}
@@ -433,7 +447,7 @@ function openChat(){
   if(!chatOn())return;const c=$('chat');if($('dlg').open)close();
   if(!c.firstChild){c.innerHTML=`<div class="row chh"><h2 id="chh">Chat</h2><button class="fit" data-act="chatx">Close</button></div><div id="chl" class="stackf" role="log" tabindex="0" aria-label="Messages"></div><button id="chn" data-act="chatend" hidden>New message below</button><p id="cherr" class="err" role="alert" hidden></p><div class="row chf"><textarea id="chi" rows="1" maxlength="1000" placeholder="Write a message" aria-label="Write a message"></textarea><button class="pri fit" data-act="chatsend">Send</button></div>`;
     $('chl').addEventListener('scroll',()=>{if(chatNew().length&&chatEnd()){chatRead();chatBtn()}},{passive:true});
-    c.addEventListener('close',()=>{chatFit();chatBtn()});
+    c.addEventListener('close',()=>{S.rx='';chatFit();chatBtn()});
     $('chi').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();c.querySelector('[data-act=chatsend]').click()}});
     window.visualViewport?.addEventListener('resize',()=>{const e=chatEnd();chatFit();if(e)$('chl').scrollTop=1e9});window.visualViewport?.addEventListener('scroll',chatFit)}
   /* On a wide screen it stands beside the page, and both can be used. On a phone it covers the page. */
@@ -674,7 +688,8 @@ async function bringBack(id,b){
     const ppl=old.filter(([p])=>p.startsWith('people/')&&had.has(p)).map(([p,d])=>{const x=JSON.parse(had.get(p));delete x.phone;return[p,{...x,name:d.name,...(d.phone!=null&&{phone:d.phone})}]});
     /* Pockets are never cleared, so only one that is missing here comes back. Its sign-in does not. */
     const pks=old.filter(([p])=>p.startsWith('pockets/')&&!had.has(p)).map(([p,{joined:_,...d}])=>[p,d]);
-    const l=[...old.filter(([p])=>COLL.includes(p.split('/')[0])),...ppl,...pks].filter(([p,d])=>had.get(p)!==JSON.stringify(d));
+    /* A chat message that is still here keeps the reactions it has now. */
+    const l=[...old.filter(([p])=>COLL.includes(p.split('/')[0])&&!(p.startsWith('chat/')&&had.has(p))),...ppl,...pks].filter(([p,d])=>had.get(p)!==JSON.stringify(d));
     /* Chat messages written since the copy was made are kept. */
     l.push(...now.filter(([p])=>COLL.includes(p.split('/')[0])&&!p.startsWith('chat/')&&!want.has(p)).map(([p])=>[p]),['settings/main',old[0][1]]);S.ops={key:id,l}}
   try{await still(()=>runOps(b))}catch{throw'The connection stopped partway. Tap the button to carry on.'}
@@ -1197,6 +1212,10 @@ const act={
   chat:openChat,chatx:()=>$('chat').close(),chatend:()=>drawChat(true),
   chatsend:async(e,b)=>{const i=$('chi'),m=$('cherr'),text=i.value.trim();if(b.disabled)return;if(!text)return i.focus();b.disabled=true;m.hidden=true;try{await keep('chat',newId('m'),{by:myId(),at:now(),text});if(i.value.trim()===text)i.value='';tellAll(`💬 ${person(myId())}: ${text}`);drawChat(true)}catch(x){m.hidden=false;m.textContent='This was not sent. Check your connection and try again.'}b.disabled=false;i.focus()},
   unchat:async(e,b)=>{if(!sure(b,'Tap again to delete'))return;b.disabled=true;$('cherr').hidden=true;try{await drop('chat',e.id)}catch(x){$('cherr').hidden=false;$('cherr').textContent='This was not deleted. Check your connection and try again.'}drawChat()},
+  faces:e=>{S.rx=S.rx===e.id?'':e.id;drawChat();const m=chatMsg(e.id),p=m?.nextElementSibling;if(p?.classList.contains('fpick'))p.scrollIntoView({block:'nearest'});m?.scrollIntoView({block:'nearest'})},
+  face:async e=>{const c=S.chat.find(c=>c.id===e.id),k='r_'+myId();if(!c||facing.has(e.id))return;const f=faceOf(c,myId())===e.v?'':e.v,m=$('cherr');facing.add(c.id);S.rx='';m.hidden=true;
+    const show=v=>{put('chat',S.chat.map(x=>x.id===c.id?{...x,[k]:v}:x));drawChat()};show(f);
+    try{await db.doc('chat/'+c.id).update({[k]:f});if(f&&c.by!==myId()&&!FACED.has(c.id)){FACED.add(c.id);tellAll(`💬 ${person(myId())} reacted ${f} to “${short(c.text)}”`)}}catch(x){show(c[k]||'');m.hidden=false;m.textContent='Your reaction was not saved. Check your connection and try again.'}facing.delete(c.id)},
   chatmore:async(e,b)=>{b.disabled=true;$('cherr').hidden=true;try{await cloud.earlier()}catch{$('cherr').hidden=false;$('cherr').textContent='The earlier messages can’t be reached. Check your connection and try again.'}drawChat()},
   untalk:(e,b)=>{if(sure(b,'Tap again to delete'))talking(b,()=>drop('talk',e.id))},
   like:(e,b)=>talking(b,async on=>{const id='like_'+on+'_'+myId();if(S.talk.some(c=>c.id===id))return drop('talk',id);await keep('talk',id,{on,by:myId(),at:now(),like:true});tellAll(`${person(myId())} likes ${about(on,reader())?.name||'an entry'}`)}),
@@ -1402,9 +1421,11 @@ async function start(){
   /* Says what others just did while the app is open. New entries have their own message below. */
   const hear=()=>{const F=feed().filter(x=>!x.tx&&x.at>opened),had=heard;heard=new Set(F.map(x=>x.key+x.at));if(had&&me()){const l=F.filter(x=>!had.has(x.key+x.at));if(l.length&&l.length<4)toast(l[0].text)}};
   for(const c of['talk','locks','asks','days','notices','pockets','wants'])db.collection(c).onSnapshot(s=>{put(c,docs(s));if(c==='talk'&&$('dlg').open)reTalk();got(s)},bad);
-  let heardChat=null;
+  let heardChat=null,heardFace=null;
   db.collection('chat').onSnapshot(s=>{put('chat',docs(s));chatBtn();drawChat();if(s.metadata.fromCache)return;
-    const had=heardChat;heardChat=new Set(S.chat.map(c=>c.id));if(had&&!chatOpen()&&chatOn()){const l=chatNew().filter(c=>!had.has(c.id)&&c.at>opened);if(l.length&&l.length<4){const c=l.at(-1);toast(`${person(c.by)}: ${c.text.length>120?c.text.slice(0,120)+'…':c.text}`)}}},bad);
+    const had=heardChat;heardChat=new Set(S.chat.map(c=>c.id));if(had&&!chatOpen()&&chatOn()){const l=chatNew().filter(c=>!had.has(c.id)&&c.at>opened);if(l.length&&l.length<4){const c=l.at(-1);toast(`${person(c.by)}: ${short(c.text)}`)}}
+    const F=S.chat.filter(c=>c.by===myId()).flatMap(c=>facesOf(c).filter(([p])=>p!==myId()).map(([p,f])=>({k:c.id+p+f,p,f,c}))),felt=heardFace;heardFace=new Set(F.map(x=>x.k));
+    if(felt&&!chatOpen()&&chatOn()){const l=F.filter(x=>!felt.has(x.k));if(l.length&&l.length<4){const x=l.at(-1);toast(`${person(x.p)} reacted ${x.f} to “${short(x.c.text)}”`)}}},bad);
   db.collection('tx').onSnapshot(s=>{put('tx',docs(s));
     if(!s.metadata.fromCache){const m=me()?.id;if(known&&m&&S.tx.filter(t=>!known.has(t.id)).length<4)for(const t of S.tx)if(!known.has(t.id)&&t.by!==m&&ready())toast(t.kind==='move'?'The banks were reconciled':say(norm(t)));known=new Set(S.tx.map(t=>t.id))}
     got(s)},bad)}
