@@ -60,6 +60,7 @@ const HELP = [
   ['Can I use my own money?', 'Your family decides that. If it is allowed, record what you bought as usual. The top of the page then shows how much is owed to you, and you can tap “Ask for money” to get it back.', 'overspend more than owe paid back refund'],
   ['I typed something wrong. How do I fix it?', 'Tap the entry, then “Take back this entry”, and record it again. You can do that for one day. After that, write a message under the entry and ask your family to correct it.', 'delete change edit undo mistake'],
   ['How do I add a photo of the receipt?', 'Tap “I bought something”, then “Add a photo”. You can add up to 3. A photo can’t be added later, so take it before you save.', 'picture slip camera proof'],
+  ['I pressed Back before I saved. Is it lost?', 'No. Tap “I bought something” again and what you typed is still there, with your photos. Tap “Start again” if you don’t want it.', 'unfinished half draft closed by mistake camera'],
   ['Someone asked me about something I bought. Where do I answer?', 'Tap the entry. The messages are at the end. Write your answer and tap Send.', 'message comment reply question'],
   ['What is “Count my cash” for?', 'Count the money in your hand and type it in. The app tells you if it agrees. If it does not, your family is told, so you can sort it out together.', 'missing check difference balance'],
   ['What can my family see?', 'Everything you record here: what you bought, the photos, your requests, your counts and your messages.', 'privacy private who'],
@@ -86,11 +87,20 @@ function show(title, body, id = null) { open = id; sending = newId(); $('dlg').i
 const close = () => { open = null; if ($('dlg').open) $('dlg').close(); draw() };
 const fail = m => { const e = $('q_err'); if (!e) return toast(m); e.hidden = !m; e.textContent = m; if (m) e.scrollIntoView({ block: 'center' }) };
 const AMT = v => `<label>Amount<input id="q_amt" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(v || '')}" style="font-size:28px;min-height:58px"></label>`;
+/* What was typed is kept on this phone until it is saved, in case of a mistaken Back. */
+const HALF = 'trace-pocket-draft', half = () => { try { return JSON.parse(localStorage[HALF] || 'null') } catch { return null } }, halfDone = () => { photos = []; localStorage.removeItem(HALF) };
+function keepHalf() {
+  if (!$('q_ph') || !$('dlg').open) return; const d = { v: ['q_amt', 'q_what', 'q_cat', 'q_place', 'q_date'].map(i => [i, val(i)]), photos };
+  if (!val('q_amt') && !val('q_what') && !val('q_place') && !photos.length) return localStorage.removeItem(HALF);
+  try { localStorage[HALF] = JSON.stringify(d) } catch { try { localStorage[HALF] = JSON.stringify({ ...d, photos: [] }) } catch {} }
+}
 function buyWin() {
-  photos = [];
-  show('I bought something', `${AMT()}<label>What did you buy?<input id="q_what" autocomplete="off" maxlength="200" placeholder="Bread"></label>${V.cats.length ? `<label>What kind of thing is it?<select id="q_cat"><option value="">Choose</option>${V.cats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}<option value="other">Something else</option></select></label>` : ''}
+  const d = half(); photos = d?.photos || [];
+  show('I bought something', `${d ? '<div class="note row"><span>This is what you had not saved yet.</span><button class="fit" data-pk="afresh">Start again</button></div>' : ''}${AMT()}<label>What did you buy?<input id="q_what" autocomplete="off" maxlength="200" placeholder="Bread"></label>${V.cats.length ? `<label>What kind of thing is it?<select id="q_cat"><option value="">Choose</option>${V.cats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}<option value="other">Something else</option></select></label>` : ''}
   <label>Shop (if you want)<input id="q_place" autocomplete="off" maxlength="80"></label><label>Date<input id="q_date" type="date" max="${today()}" value="${today()}"></label>
   <label class="filebtn">Add a photo<input id="q_photo" type="file" accept="image/*"></label><div id="q_ph" class="thumbs"></div><p id="q_note" class="note" hidden></p>${ERR}<button class="pri" data-pk="savebuy">Save</button>`);
+  for (const [i, v] of d?.v || []) if ($(i) && ($(i).tagName !== 'SELECT' || [...$(i).options].some(o => o.value === v))) $(i).value = v;
+  drawPhotos(); buyNote();
   $('q_amt').focus();
 }
 /* Says before saving that their own money is in it. */
@@ -134,18 +144,18 @@ const pushState = () => cloud.push.isOn().then(v => { pushOn = v; if (page === '
 const act = {
   close, tab: v => { tab = v; more = 40; draw(true) }, more: () => { more += 60; draw(true) }, menu: () => act.go('menu'),
   go: v => { page = v; hq = ''; if (v === 'phone') pushState(); scrollTo(0, 0); draw(true) },
-  buy: buyWin, entry: entryWin,
+  buy: buyWin, afresh: () => { halfDone(); buyWin() }, entry: entryWin,
   ask: () => show('Ask for money', `${AMT(V.has < 0 ? String(-V.has / 100) : '')}<label>What is it for? (if you want)<input id="q_what" autocomplete="off" maxlength="200" placeholder="Vegetables"></label><small>Leave it empty if your money is just running low.</small>${ERR}<button class="pri" data-pk="saveask">Send the request</button>`),
   count: () => show('Count my cash', `<p>Count the money you hold and type it here. The app then compares it with ${esc(money(Math.max(0, V.has)))}.</p>${AMT()}${ERR}<button class="pri" data-pk="savecount">Save the count</button>`),
   savebuy: (v, b) => { const amt = cents(val('q_amt')), text = val('q_what'); if (!(amt > 0)) return fail('Enter the amount.'); if (!text) return fail('Say what you bought.'); if ($('q_cat') && !val('q_cat')) return fail('Choose what kind of thing it is.'); if (!val('q_date')) return fail('Choose the date.');
-    send(b, { do: 'buy', id: sending, amt, text, cat: val('q_cat'), place: val('q_place'), date: val('q_date'), photos: photos.map(p => p.slice(p.indexOf(',') + 1)) }, () => { photos = []; close(); toast('Saved') }) },
+    send(b, { do: 'buy', id: sending, amt, text, cat: val('q_cat'), place: val('q_place'), date: val('q_date'), photos: photos.map(p => p.slice(p.indexOf(',') + 1)) }, () => { halfDone(); close(); toast('Saved') }) },
   saveask: (v, b) => { const amt = cents(val('q_amt')); if (!(amt > 0)) return fail('Enter how much you need.'); send(b, { do: 'ask', id: sending, amt, text: val('q_what') }, () => { close(); toast('Your request was sent') }) },
   savecount: (v, b) => { const amt = cents(val('q_amt')); if (!(amt >= 0)) return fail('Enter how much cash you have. It can be 0.'); const d = amt - Math.max(0, V.has); send(b, { do: 'count', id: sending, amt }, () => { close(); toast(d ? `That is ${money(Math.abs(d))} ${d < 0 ? 'less' : 'more'} than the app says. Your family was told.` : 'It agrees with the app. Well done!') }) },
   cancel: (v, b) => { if (sure(b, 'Tap again to cancel it')) send(b, { do: 'cancel', id: v }, () => toast('Cancelled')) },
   undo: (v, b) => { if (sure(b, 'Tap again to take it back')) send(b, { do: 'undo', id: open }, () => { close(); toast('Taken back') }) },
   reply: (v, b) => { const text = val('q_msg'); if (!text) return $('q_msg').focus(); send(b, { do: 'reply', id: open, msg: sending, text }, () => { $('q_msg').value = ''; sending = newId() }) },
   photo: async (v, b) => { b.disabled = true; try { const r = await cloud.pocket({ do: 'photo', id: open, i: +v }); if (!r.url) throw 0; const i = new Image(); i.alt = 'Receipt'; i.src = r.url; b.replaceWith(i) } catch { b.disabled = false; fail('The photo can’t be opened now. Check your connection and try again.') } },
-  rmphoto: v => { photos.splice(+v, 1); drawPhotos() },
+  rmphoto: v => { photos.splice(+v, 1); drawPhotos(); keepHalf() },
   theme: v => { THEME.set(v); draw(true) }, install: () => cloud.install().then(() => draw(true)),
   pushon: async (v, b) => { b.disabled = true; try { await cloud.push.on(); toast('Notifications are on') } catch (x) { toast(typeof x === 'string' ? x : 'Notifications were not turned on. Check your connection and try again.') } pushState() },
   pushoff: async (v, b) => { b.disabled = true; await cloud.push.off().catch(() => {}); pushState() },
@@ -155,12 +165,12 @@ const act = {
   doleave: async (v, b) => { if (!val('q_lpw')) return fail('Type your password.'); b.disabled = true; clearInterval(beat); try { await cloud.leave($('q_lpw').value, false); $('dlg').close() } catch (x) { b.disabled = false; beat = setInterval(read, 30000); fail(typeof x === 'string' ? x : 'It was not removed. Check your connection and try again.') } },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-pk]'); if (b && !b.disabled) act[b.dataset.pk]?.(b.dataset.v, b) });
-document.addEventListener('input', e => { if (e.target.id === 'q_amt') buyNote(); if (e.target.id === 'q_find') { hq = e.target.value; $('q_qa').innerHTML = answers() } });
+document.addEventListener('input', e => { if (e.target.id === 'q_amt') buyNote(); if (/^q_(amt|what|cat|place|date)$/.test(e.target.id)) keepHalf(); if (e.target.id === 'q_find') { hq = e.target.value; $('q_qa').innerHTML = answers() } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'q_msg') { e.preventDefault(); document.querySelector('[data-pk=reply]').click() } });
 document.addEventListener('change', async e => {
   const t = e.target; if (t.id !== 'q_photo' || !t.files.length) return; const f = t.files[0]; t.value = ''; fail('');
   if (photos.length >= 3) return fail('Three photos are the most for one entry.');
-  try { const p = await small(f); if (!$('q_ph')) return; photos.push(p); drawPhotos() } catch { fail('This photo can’t be used. Try another one.') }
+  try { const p = await small(f); if (!$('q_ph')) return; photos.push(p); drawPhotos(); keepHalf() } catch { fail('This photo can’t be used. Try another one.') }
 });
 cloud.oninstall = () => { if (page === 'phone') draw() };
 /* A tap on a notification opens this page, and there is something new to read. */

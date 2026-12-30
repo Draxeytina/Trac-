@@ -75,38 +75,43 @@ const PAY=[['pos','Swipe (POS)'],['wd','Cash withdrawal'],['tr','Transfer']],RAT
 const WNAME={pos:'Pay a merchant',wd:'Cash out',tr:'Send money'},payName=(ty,id)=>place(id)?.type==='wallet'&&WNAME[ty]||PAY.find(x=>x[0]===ty)?.[1]||'';
 const imtt=()=>S.set.imtt==null?'':String(S.set.imtt),rate=(a,ty)=>{const[k,u]=RATE[ty];return{v:a[k]==null?'':String(a[k]),u:a[u]||'%'}};
 const rateText=(a,ty)=>{const{v,u}=rate(a,ty);return v===''?'not set':(u==='$'?money(chargeOf(0,v,'$')):+v+'%')+(ty==='tr'&&+imtt()?` + ${+imtt()}% IMTT`:'')};
+/* Small swipes and transfers have no bank charge and no IMTT, up to a limit set once in Settings. Cash withdrawals usually still have one, so they follow only when ticked. */
+const noFeeSet=()=>S.set.nofee==null?(/\$/.test(S.set.currency||'$')&&!zig()?'5':'0'):String(S.set.nofee);
+const noFee=ty=>RATE[ty]&&(ty!=='wd'||S.set.nofeewd)?chargeOf(0,noFeeSet(),'$'):0;
+/* True when this payment is small enough. A charge typed by hand always counts, and a saved entry keeps the limit it was saved with. */
+const isFree=(p,amt)=>{const e=$(p+'_chg');return!!e&&!e.dataset.own&&amt>0&&amt<=Math.max(noFee(val(p+'_ty')),+e.dataset.free||0)};
 /* The charge in cents for paying `amt` cents from a place, IMTT included. Null when it has not been set. */
-function payCost(amt,id,ty){const a=place(id);if(!a||!RATE[ty])return null;if(a.type==='cash')return 0;const{v,u}=rate(a,ty);return v===''||(ty==='tr'&&imtt()==='')?null:chargeOf(amt,v,u)+(ty==='tr'?chargeOf(amt,imtt(),'%'):0)}
+function payCost(amt,id,ty){const a=place(id);if(!a||!RATE[ty])return null;if(a.type==='cash')return 0;const{v,u}=rate(a,ty);return v===''||(ty==='tr'&&imtt()==='')?null:amt<=noFee(ty)?0:chargeOf(amt,v,u)+(ty==='tr'?chargeOf(amt,imtt(),'%'):0)}
 const unset=a=>a.type!=='cash'&&PAY.some(([ty])=>payCost(0,a.id,ty)==null);
 /* The most that can be paid from a place once its charge is taken off. With no type given, the dearest type decides. */
 function usable(a,b,ty){if(b<=0)return 0;if(a.type==='cash')return b;if(!ty)return Math.min(...PAY.map(([k])=>usable(a,b,k)));
-  const{v,u}=rate(a,ty),cost=x=>chargeOf(x,v,u)+(ty==='tr'?chargeOf(x,imtt(),'%'):0);let lo=0,hi=b;while(lo<hi){const m=Math.ceil((lo+hi)/2);if(m+cost(m)<=b)lo=m;else hi=m-1}return lo}
+  const{v,u}=rate(a,ty),cost=x=>x<=noFee(ty)?0:chargeOf(x,v,u)+(ty==='tr'?chargeOf(x,imtt(),'%'):0);let lo=0,hi=b;while(lo<hi){const m=Math.ceil((lo+hi)/2);if(m+cost(m)<=b)lo=m;else hi=m-1}return lo}
 const feeText=a=>a.type==='cash'?'No charge':PAY.map(([ty])=>`${(a.type==='wallet'?{pos:'Merchant',wd:'Cash out',tr:'Send'}:{pos:'Swipe',wd:'Withdraw',tr:'Transfer'})[ty]} ${rateText(a,ty)}`).join(', ');
 /* The way this person last paid from here, or the first way that has a charge set. */
 const lastTy=a=>S.tx.filter(t=>t.ty&&t.ty!=='x'&&t.kind==='out'&&t.acc===a.id&&t.who===myId()).sort((x,y)=>x.at<y.at?1:-1)[0]?.ty||(rate(a,'pos').v===''&&rate(a,'tr').v!==''?'tr':'pos');
 const feeDef=(id,ty)=>{const a=place(id);if(!a||a.type==='cash')return{ty:'',feev:'',feet:'%',taxv:''};ty??=lastTy(a);if(!RATE[ty])return{ty,feev:'0',feet:'$',taxv:''};const{v,u}=rate(a,ty);return{ty,feev:v,feet:u,taxv:ty==='tr'?imtt():''}};
 /* The charge fields of a saved entry, as the form shows them. */
-const payFrom=t=>t.acc?{ty:t.ty||'',taxv:t.taxp??'',...(t.feep?{feev:t.feep,feet:'%'}:{feev:String(((t.fee||0)-(t.tax||0))/100),feet:'$'})}:{};
+const payFrom=t=>t.acc?t.free?{...feeDef(t.acc,t.ty),free:t.free}:{chg:t.fee&&t.amt<=noFee(t.ty)?1:'',ty:t.ty||'',taxv:t.taxp??'',...(t.feep?{feev:t.feep,feet:'%'}:{feev:String(((t.fee||0)-(t.tax||0))/100),feet:'$'})}:{};
 /* What this person used last, if it still has money. */
 function accDef(out){const P=pbal(),t=S.tx.filter(t=>t.acc&&!envBank(t.acc)&&t.who===myId()&&t.kind===(out?'out':'in')).sort((a,b)=>a.at<b.at?1:-1)[0],id=place(t?.acc)?.id||places().find(a=>a.id==='c_'+myId())?.id||places()[0].id;if(!out||P[id]>0)return id;return loose()>0?'':places().find(a=>!a.env&&P[a.id]>0)?.id||id}
 function payBox(p,o,out,ex){const P=pbal(ex),u=loose(ex),l=places().map(a=>[a.id,a.name+(out?', has '+money(P[a.id]):'')]);if((out&&u>0)||o.acc==='')l.unshift(['',out?'Not sorted yet, '+money(Math.max(0,u)):'Not sorted yet']);
-  return fs(p+'_acc',out?'Paid with':'Where did the money go in?',l,o.acc)+(out?`<div id="${p}_fee_l" class="stackf">${fs(p+'_ty','How does the money leave?',tyOpts(o.acc,o.ty),o.ty)}<small id="${p}_note"></small><details id="${p}_chg" ${askFee(o)?'open':''}><summary>Change the charge for this one</summary><div class="stackf" style="margin-top:10px"><div class="row">${fi(p+'_feev','Charge',o.feev,'inputmode="decimal" placeholder="0 if none"')}${fs(p+'_feet','Charged as',[['%','Percent (%)'],['$','Amount']],o.feet)}</div>${fi(p+'_tax','IMTT tax %',o.taxv||'','inputmode="decimal" placeholder="0 if none"')}</div></details></div><small id="${p}_bad" class="err"></small>`:'')}
+  return fs(p+'_acc',out?'Paid with':'Where did the money go in?',l,o.acc)+(out?`<div id="${p}_fee_l" class="stackf">${fs(p+'_ty','How does the money leave?',tyOpts(o.acc,o.ty),o.ty)}<small id="${p}_note"></small><details id="${p}_chg" ${o.chg?'data-own="1"':''} data-free="${o.free||''}" ${askFee(o)?'open':''}><summary>Change the charge for this one</summary><div class="stackf" style="margin-top:10px"><div class="row">${fi(p+'_feev','Charge',o.feev,'inputmode="decimal" placeholder="0 if none"')}${fs(p+'_feet','Charged as',[['%','Percent (%)'],['$','Amount']],o.feet)}</div>${fi(p+'_tax','IMTT tax %',o.taxv||'','inputmode="decimal" placeholder="0 if none"')}</div></details></div><small id="${p}_bad" class="err"></small>`:'')}
 const tyOpts=(id,ty)=>{const a=place(id);return a&&a.type!=='cash'?[...(ty?[]:[['','Not recorded']]),...PAY.map(([k])=>[k,payName(k,id)+', '+rateText(a,k)]),['x','Something else']]:[]};
 const askFee=o=>!!o.ty&&(o.ty==='x'||o.feev===''||(o.ty==='tr'&&!o.taxv));
 /* Fills in the charge from Settings when the place or the way of paying changes. */
-function payFill(p,ty){const id=val(p+'_acc'),d=feeDef(id,ty);$(p+'_ty').innerHTML=opts(tyOpts(id,d.ty),d.ty);$(p+'_feev').value=d.feev;$(p+'_feet').value=d.feet;$(p+'_tax').value=d.taxv;$(p+'_chg').open=askFee(d)}
+function payFill(p,ty){const id=val(p+'_acc'),d=feeDef(id,ty);$(p+'_ty').innerHTML=opts(tyOpts(id,d.ty),d.ty);$(p+'_feev').value=d.feev;$(p+'_feet').value=d.feet;$(p+'_tax').value=d.taxv;const e=$(p+'_chg');e.open=askFee(d);e.dataset.own=e.dataset.free=''}
 const moveTy=()=>place(val('x_to'))?.type==='cash'?'wd':'tr';
 /* The bank's own charge, then IMTT. */
-const feeParts=(p,amt)=>{const a=place(val(p+'_acc')),n=i=>val(p+i).replace(',','.');return!a||a.type==='cash'||!$(p+'_feev')?[0,0]:[chargeOf(amt,n('_feev'),val(p+'_feet')),val(p+'_ty')==='tr'?chargeOf(amt,n('_tax'),'%'):0]};
+const feeParts=(p,amt)=>{if(isFree(p,amt))return[0,0];const a=place(val(p+'_acc')),n=i=>val(p+i).replace(',','.');return!a||a.type==='cash'||!$(p+'_feev')?[0,0]:[chargeOf(amt,n('_feev'),val(p+'_feet')),val(p+'_ty')==='tr'?chargeOf(amt,n('_tax'),'%'):0]};
 const feeIn=(p,amt)=>total(feeParts(p,amt));
-const payMeta=(p,amt)=>{const a=place(val(p+'_acc')),ty=val(p+'_ty');if(!a||a.type==='cash'||!$(p+'_feev'))return{};const[f,tax]=feeParts(p,amt);return{...(ty&&{ty}),...(f&&val(p+'_feet')==='%'&&{feep:val(p+'_feev').replace(',','.')}),...(ty==='tr'&&{tax,taxp:val(p+'_tax').replace(',','.')})}};
+const payMeta=(p,amt)=>{const a=place(val(p+'_acc')),ty=val(p+'_ty');if(!a||a.type==='cash'||!$(p+'_feev'))return{};const[f,tax]=feeParts(p,amt);return{...(ty&&{ty}),...(isFree(p,amt)&&{free:amt}),...(f&&val(p+'_feet')==='%'&&{feep:val(p+'_feev').replace(',','.')}),...(ty==='tr'&&{tax,taxp:val(p+'_tax').replace(',','.')})}};
 /* Shows the charge and what leaves the place. Returns the charge. */
 function payNote(p,amt,ex){const a=place(val(p+'_acc')),n=$(p+'_note'),e=$(p+'_bad');if(!e)return 0;const nc=a&&a.type!=='cash',tr=val(p+'_ty')==='tr';hide(p+'_fee',!nc);hide(p+'_tax',!tr);const[c,x]=feeParts(p,amt),f=c+x,h=a?pbal(ex)[a.id]||0:0,bad=a&&amt>0&&amt+f>h;
-  const no=nc&&(val(p+'_feev')===''?'The charge for this is not set yet.':tr&&val(p+'_tax')===''?'IMTT is not set yet.':'');
-  n.textContent=no?no+' Enter it below, and set it once in Settings, Where money is kept.':!a||!(amt>0)||!f?'':`${x?`Charge ${money(c)} and IMTT ${money(x)}`:`Charge ${money(f)}`}. ${money(amt+f)} leaves ${a.name}.`;
+  const fr=nc&&isFree(p,amt),no=nc&&!fr&&(val(p+'_feev')===''?'The charge for this is not set yet.':tr&&val(p+'_tax')===''?'IMTT is not set yet.':'');
+  n.textContent=fr?`No charge${tr?' and no IMTT':''}, because it is a small amount.`:no?no+' Enter it below, and set it once in Settings, Where money is kept.':!a||!(amt>0)||!f?'':`${x?`Charge ${money(c)} and IMTT ${money(x)}`:`Charge ${money(f)}`}. ${money(amt+f)} leaves ${a.name}.`;
   e.textContent=bad?`${a.name} has ${money(h)}. ${f?`With the charge of ${money(f)} you need ${money(amt+f)}.`:'That is not enough.'}`:'';return f}
 function readPay(p,amt,ex){const id=val(p+'_acc'),a=place(id),f=feeIn(p,amt);if(!a){if(amt>loose(ex))throw`Only ${money(Math.max(0,loose(ex)))} is not sorted yet. Choose where the money comes from.`;return{acc:'',fee:0}}
-  if(a.type!=='cash'){const[c,x]=feeParts(p,amt);if(val(p+'_feev')===''||!(c>=0))throw'Enter the charge, or 0 if there was none.';if(val(p+'_ty')==='tr'&&(val(p+'_tax')===''||!(x>=0)))throw'Enter the IMTT tax, or 0 if there was none.'}
+  if(a.type!=='cash'&&!isFree(p,amt)){const[c,x]=feeParts(p,amt);if(val(p+'_feev')===''||!(c>=0))throw'Enter the charge, or 0 if there was none.';if(val(p+'_ty')==='tr'&&(val(p+'_tax')===''||!(x>=0)))throw'Enter the IMTT tax, or 0 if there was none.'}
   const h=pbal(ex)[a.id]||0;if(amt+f>h)throw`${a.name} has only ${money(h)}${f?`, and this needs ${money(amt+f)} with the charge`:''}. Choose another place, or move money into it first.${loose(ex)>0?' You also have money that is not sorted yet.':''}`;
   return{acc:id,fee:f,ch:{[id]:-amt-f},...payMeta(p,amt)}}
 /* The charge comes from the main bank, or from the bank that pays when the main bank can't cover it. */
@@ -217,7 +222,7 @@ function home(){
   const outs=all().filter(t=>t.kind==='out'),mo=outs.filter(t=>t.date.slice(0,7)===m),bud=S.bud[d.slice(0,4)],bt=bud?Object.values(bud.cats||{}).reduce((a,b)=>a+b,0):0,mm=sum(mo.filter(isExp));
   const inP=inPockets(B),inGoals=sum(Object.entries(B).filter(([k])=>k.startsWith('g:')),x=>x[1]),D=debts(),owe=sum(D.filter(x=>x.d.dir==='owe'),x=>x.left),owed=sum(D.filter(x=>x.d.dir==='owed'),x=>x.left);
   let h=`<section class="hero ${money(tot).length>7?'long':''}"><div class="row"><p style="margin:0">All ~our~ money</p>${bell()}</div><h1 class="big ${tot<0?'neg':''}">${esc(money(tot))}</h1>${inGoals||owe||inP>0?`<p class="dim" style="margin:6px 0 0">${[inGoals&&`${money(inGoals)} of it is set aside for goals`,inP>0&&`${money(inP)} is in pockets`,owe&&`you owe ${money(owe)} to others`].filter(Boolean).map(esc).join(', and ').replace(/^y/,'Y')}.</p>`:''}</section>`+dayStrip(),c1='',c2='';
-  const hero=h;h=tipCard();
+  const hero=h;h=draftCard()+tipCard();
   for(const a of toAnswer())h+=`<div class="due"><div class="row"><span>${esc(person(a.by))} ${esc(askText(a))}</span><button class="fit" data-act="news">Answer</button></div></div>`;
   for(const w of openWants())h+=`<div class="due"><div class="row"><span>${esc(wantText(w))}</span><button class="fit" data-act="want" data-id="${esc(w.id)}">Answer</button></div></div>`;
   for(const b of banks().filter(b=>B[b.id]<0))h+=`<div class="due"><div class="row"><div><small>${esc(b.name)} is below zero</small><div class="num">${esc(money(B[b.id]))}</div></div><button class="fit" data-act="cover" data-id="${esc(b.id)}">Fix this</button></div></div>`;
@@ -385,7 +390,9 @@ const saidN=on=>{const n=talkOf(on).length,l=likesOf(on).length;return(n?` · ${
 function ago(at){const m=Math.round((Date.now()-new Date(at))/6e4),d=new Date(at);return m<1?'Just now':m<60?m+(m===1?' minute ago':' minutes ago'):m<720?(h=>h+(h===1?' hour ago':' hours ago'))(Math.round(m/60)):`${iso(d)===today()?'Today':nice(iso(d))} at ${pad(d.getHours())}:${pad(d.getMinutes())}`}
 const said=on=>{const L=likesOf(on),mine=L.some(l=>l.by===myId());return`${talkOf(on).map(c=>`<div class="cmt${c.by===myId()?' mine':''}"><small>${esc(c.by===myId()?'You':person(c.by))}${c.pk&&!c.by.startsWith('k:')?' to '+esc(pocket(c.pk)?.name):''} · ${esc(ago(c.at))}</small><p>${esc(c.text)}</p>${c.by===myId()?`<button class="link" data-act="untalk" data-id="${esc(c.id)}">Delete</button>`:''}</div>`).join('')}<div class="row"><small>${L.length?'Liked by '+esc(L.map(l=>l.by===myId()?'you':person(l.by)).join(' and ')):''}</small><button class="fit" data-act="like" aria-pressed="${mine}">${mine?'Liked':'Like'}</button></div>`};
 /* Added after the window is drawn, so what people typed never goes through the wording of the app. */
-function addTalk(on){const pk=pocketOf(on);if(!many()&&!talkOf(on).length&&!pk)return;$('dlg').querySelector('.db').insertAdjacentHTML('beforeend',`<section class="talk stackf" data-on="${esc(on)}"><h3>Comments</h3><div class="said stackf">${said(on)}</div><p class="err" hidden></p>${pk?`<label class="ck"><input id="tkp" type="checkbox" ${many()?'':'checked'}>Send it to ${esc(pk.name)} too</label><small>${esc(pk.name)} only sees the comments you send with this ticked.</small>`:''}<div class="row"><input id="tk" maxlength="500" autocomplete="off" placeholder="Write a comment" aria-label="Write a comment"><button class="fit" data-act="talk">Send</button></div></section>`)}
+/* A share button beside Close, on anything that was saved. */
+function addShare(t){if(!t||!(t.amt>0))return;$('dlg').querySelector('.dh [data-act=close]').insertAdjacentHTML('beforebegin',`<button class="fit shr" data-act="sharetx" data-id="${esc(t.id)}" aria-label="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a3 3 0 1 0-3-3 3 3 0 0 0 3 3zM6 15a3 3 0 1 0-3-3 3 3 0 0 0 3 3zM18 22a3 3 0 1 0-3-3 3 3 0 0 0 3 3zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>`)}
+function addTalk(on){if(on.startsWith('tx:'))addShare(all().find(t=>t.id===on.slice(3)));const pk=pocketOf(on);if(!many()&&!talkOf(on).length&&!pk)return;$('dlg').querySelector('.db').insertAdjacentHTML('beforeend',`<section class="talk stackf" data-on="${esc(on)}"><h3>Comments</h3><div class="said stackf">${said(on)}</div><p class="err" hidden></p>${pk?`<label class="ck"><input id="tkp" type="checkbox" ${many()?'':'checked'}>Send it to ${esc(pk.name)} too</label><small>${esc(pk.name)} only sees the comments you send with this ticked.</small>`:''}<div class="row"><input id="tk" maxlength="500" autocomplete="off" placeholder="Write a comment" aria-label="Write a comment"><button class="fit" data-act="talk">Send</button></div></section>`)}
 function reTalk(){for(const e of $('dlg').querySelectorAll('.talk'))e.querySelector('.said').innerHTML=said(e.dataset.on)}
 async function talking(b,fn){const e=b.closest('.talk'),m=e.querySelector('.err');m.hidden=true;b.disabled=true;try{await fn(e.dataset.on,e)}catch(x){m.hidden=false;m.textContent=wmsg(x)}b.disabled=false;reTalk()}
 async function dropTalk(on){for(const c of S.talk.filter(c=>c.on===on))await drop('talk',c.id).catch(()=>{})}
@@ -640,7 +647,7 @@ const SETV={
   <div><small>How 1,000 of income splits now</small><div class="panel" style="padding:4px;margin-top:6px">${splitBox(banks())}</div></div>`,
   pockets:()=>`<p style="margin:0">A pocket is for someone you give money to, such as a helper with petty cash or a child with pocket money. They sign in on their own phone, record what they buy and ask for more. They see only their own pocket, and nothing else of ~ours~.</p>${pockets().length?`<div class="strips">${pockets().map(pocketRow).join('')}</div>`:''}<button class="pri" data-act="pocketed">Add a pocket</button>${pocketsOld().length?`<h3>Closed pockets</h3><div class="strips">${pocketsOld().map(pocketRow).join('')}</div>`:''}`,
   look:()=>`<div class="panel stackf">${THEMES.map(([k,n])=>`<button class="choice" data-act="theme" data-v="${k}" aria-pressed="${THEME.get()===k}">${n}</button>`).join('')}<small>This changes only this ${dev()}.${many()?' Everyone in your home chooses their own.':''}</small></div>`,
-  kept:()=>`${S.set.setup?'':`<div class="wrap">${places().length>1?'<button data-act="xfer">Move money</button>':''}<button data-act="count">Count the money</button></div>`}<button data-act="acced" data-id="">Add a bank account, wallet or cash place</button><div class="strips">${places().map(a=>`<button class="strip" data-act="acced" data-id="${esc(a.id)}"><span>${esc(a.name)}</span><span class="dim">Change</span><small>${PT[a.type]} · ${esc(feeText(a))}${accFee(a.id)?` · ${esc(money(accFee(a.id).amt))} monthly fee`:''}</small></button>`).join('')}${places().some(a=>a.type!=='cash')?`<button class="strip" data-act="imtt"><span>IMTT tax on transfers</span><span class="${imtt()===''?'err':'num'}">${imtt()===''?'Not set':esc(+imtt())+'%'}</span><small>Added to every transfer from a bank or wallet</small></button>`:''}</div>${places().length>1?'<small>To remove one you no longer use, tap it. The button is at the end.</small>':''}`,
+  kept:()=>`${S.set.setup?'':`<div class="wrap">${places().length>1?'<button data-act="xfer">Move money</button>':''}<button data-act="count">Count the money</button></div>`}<button data-act="acced" data-id="">Add a bank account, wallet or cash place</button><div class="strips">${places().map(a=>`<button class="strip" data-act="acced" data-id="${esc(a.id)}"><span>${esc(a.name)}</span><span class="dim">Change</span><small>${PT[a.type]} · ${esc(feeText(a))}${accFee(a.id)?` · ${esc(money(accFee(a.id).amt))} monthly fee`:''}</small></button>`).join('')}${places().some(a=>a.type!=='cash')?`<button class="strip" data-act="imtt"><span>IMTT tax on transfers</span><span class="${imtt()===''?'err':'num'}">${imtt()===''?'Not set':esc(+imtt())+'%'}</span><small>Added to transfers from a bank or wallet</small></button><button class="strip" data-act="nofee"><span>Small amounts without charges</span><span class="num">${chargeOf(0,noFeeSet(),'$')?'Up to '+esc(money(chargeOf(0,noFeeSet(),'$'))):'Off'}</span><small>${S.set.nofeewd?'Swipes, transfers and cash withdrawals':'Swipes and transfers'}, IMTT included</small></button>`:''}</div>${places().length>1?'<small>To remove one you no longer use, tap it. The button is at the end.</small>':''}`,
   cats:()=>`${oldCats().map(x=>`<button class="due" style="width:100%;text-align:left;margin:0" data-act="cated" data-id="${esc(x.c.id)}">You removed “${esc(x.c.name)}”, and ${x.n} old entries still use it. Tap to choose where they go.</button>`).join('')}<button data-act="cated" data-id="">Add a category</button><div class="tiles">${tops().map(c=>`<button data-act="cated" data-id="${esc(c.id)}">${esc(c.name)}${kids(c.id).length?`<small>${kids(c.id).length} sub-categor${kids(c.id).length>1?'ies':'y'}</small>`:''}</button>`).join('')}</div>`,
   people:()=>`${S.set.guide?`<div class="seg"><button data-act="alone" aria-pressed="${alone()}">Just me</button><button data-act="addp" data-v="1" aria-pressed="${many()}">My family</button></div>`:''}<div class="panel stackf">${S.people.map(p=>{const i=p.uid===S.uid;return`<div class="stackf" style="gap:8px"><div class="row" style="align-items:end"><label>${i?'Your name':p.uid?'Name':'Name, not joined yet'}<input id="pn_${esc(p.id)}" value="${esc(p.name)}" autocomplete="off"></label>${many()?`<label>WhatsApp number<input id="pp_${esc(p.id)}" inputmode="tel" placeholder="263…" value="${esc(p.phone||'')}"></label>`:''}</div>${i?'':`<div class="wrap">${S.set.guide?'':p.uid?`<button data-act="invite" data-v="password" data-id="${esc(p.id)}">New password link</button>`:`<button data-act="invite" data-v="join" data-id="${esc(p.id)}">Invite ${esc(p.name||'them')}</button>`}${p.uid||S.tx.some(t=>t.who===p.id||t.by===p.id)||S.hist.some(t=>t.who===p.id)||S.plans.some(x=>x.who===p.id)?'':`<button data-act="rmp" data-id="${esc(p.id)}">Remove</button>`}</div>`}</div>`}).join('')}${!S.set.guide?'<button data-act="addfam">Add a family member</button>':many()?'<button data-act="addp">Add another person</button>':''}<label>Money sign<input id="s_cur" maxlength="4" value="${esc(S.set.currency)}"></label>${S.set.setup?'':'<button class="pri" data-act="savepeople">Save names and money sign</button>'}</div>${!S.set.setup&&cloud.owner?`<div class="panel stackf"><h3>Give the app to someone else</h3><p style="margin:0">They get their own private space, alone or with their family. They can’t see your records, and you can’t see theirs.</p><button data-act="invite" data-v="new">Make an invitation</button></div>`:''}`,
   import:()=>`<div class="panel stackf"><p style="margin:0">Starting partway through the year? Fill in the template in Google Sheets or Excel, save it as CSV, then import it here. You check everything before it is saved.</p>${dl?'<button data-act="tmpl">Download the CSV template</button>':''}<label>Import a CSV file<input id="i_file" type="file" accept=".csv,.txt,text/csv,text/plain,text/tab-separated-values,application/vnd.ms-excel"></label>${S.imps.map(b=>`<div class="row"><small>${esc(b.file||'CSV file')}: ${b.n} entries, imported ${esc(nice(iso(new Date(b.at))))}</small><button class="fit" data-act="rmimp" data-id="${esc(b.id)}">Remove</button></div>`).join('')}</div>`,
@@ -792,20 +799,47 @@ async function savePeople(){const cur=val('s_cur')||'$';if(S.people.some(p=>!(va
 async function setWrite(fn){const r=db.doc('settings/main'),s=await r.get();if(!s.exists)throw{};const d=JSON.parse(JSON.stringify(s.data()));fn(d);await r.set(d);put('set',d)}
 function badPct(l){const o=l.filter(b=>!b.off&&!b.main);if(o.some(b=>!(b.pct>=0&&b.pct<=100)))return'The percentage must be from 0 to 100.';for(const k of['all','rest'])if(sum(o.filter(b=>b.of===k),b=>b.pct)>100)return`The banks that share ${k==='all'?'the full income':'what is left'} would add up to more than 100%.`;return''}
 
+/* ---------- unfinished entries ---------- */
+/* What is typed is kept on this phone after every change, until it is saved or discarded. `open` marks one whose window was never closed, because the phone stopped the app. */
+const DRAFTS='trace-drafts',DWIN={debtEd:'Money lent or borrowed',payDebt:'Debt payment',xfer:'Moving money',shift:'Moving between split banks',pgive:'Money for a pocket',pbuy:'Purchase from a pocket',ownEd:'Asset',envput:'Cash for an envelope',envout:'Cash out of an envelope'};
+const FKEEP='id hist kind date who bank cat icat amt desc place one plan occ acc feev feet ty taxv chg free more keep dp rc touched'.split(' ');
+const drafts=()=>{try{const old=new Date(Date.now()-30*864e5).toISOString();return JSON.parse(localStorage[DRAFTS]||'[]').filter(d=>d.uid===S.uid&&d.at>old)}catch{return[]}};
+const putDrafts=l=>{try{localStorage[DRAFTS]=JSON.stringify(l.slice(0,5))}catch{}};
+const dropDraft=(id=S.did)=>{if(!id)return;putDrafts(drafts().filter(d=>d.id!==id));if(id===S.did)S.did=null};
+/* The window is left without saving. Returns whether something was kept. */
+const leaveDraft=()=>{const id=S.did;S.did=null;if(id)putDrafts(drafts().map(d=>d.id===id?{...d,open:false}:d));return!!id};
+function note(){
+  const f=S.form,n=S.dl?.[0];let d,full;const cov=['c_from','c_due','c_auto'].filter($).map(i=>[i,i==='c_auto'?$(i).checked:val(i)]).filter(x=>x[1]!=='');
+  if(f){if(f.cnt)return;readForm();d={f:Object.fromEntries(FKEEP.filter(k=>f[k]!=null).map(k=>[k,f[k]])),cov};full=f.id||f.amt.trim()||f.desc.trim()||f.rc.length}
+  else if(DWIN[n]){d={w:S.dl,v:[...$('dlg').querySelectorAll('input[id^=x_],select[id^=x_]')].map(e=>[e.id,e.type==='checkbox'?e.checked:e.value]),chg:$('x_chg')?.dataset.own||'',cov,...(S.own&&{rc:S.own.rc})};full=['x_amt','x_who','x_name','x_what'].some(i=>val(i))||S.own?.rc.length}
+  else return;
+  if(!full)return dropDraft();S.did??=newId('d');
+  putDrafts([{id:S.did,uid:S.uid,at:now(),open:true,...d},...drafts().filter(x=>x.id!==S.did&&!(f?.id&&x.f?.id===f.id))])}
+const draftName=d=>{const g=i=>d.v?.find(x=>x[0]===i)?.[1],a=cents(d.f?d.f.amt:g('x_amt')||'');return[d.f?d.f.desc.trim()||(d.f.kind==='in'?'Income':'Spending'):g('x_name')||g('x_what')||g('x_who')||DWIN[d.w[0]],a>0&&money(a)].filter(Boolean).join(', ')};
+const pick=(i,v)=>{const e=$(i);if(!e)return;if(e.type==='checkbox')e.checked=v;else if(e.tagName!=='SELECT'||[...e.options].some(o=>o.value===v))e.value=v};
+function resume(id){
+  const d=drafts().find(d=>d.id===id);if(!d)return;const gone=()=>{S.did=null;if($('dlg').open)close();toast('What this belongs to was deleted, so it can’t be finished.')};
+  if(d.f){const t=d.f.id&&all().find(t=>t.id===d.f.id);if(d.f.id&&(!t||theirs(t)))return gone();form({...(t&&fromTx(t)),...d.f})}
+  else{try{win(...[d.w[0],...d.w[1]])}catch{return gone()}if(!$('dlg').open||S.dl?.[0]!==d.w[0])return gone();
+    for(const[i,v]of d.v){pick(i,v);if(i==='x_acc'&&$('x_ty'))payFill('x',d.v.find(x=>x[0]==='x_ty')?.[1])}
+    if($('x_chg'))$('x_chg').dataset.own=d.chg;if($('x_auto'))$('x_auto').dataset.f=val('x_from');if(S.own&&d.rc){S.own.rc=d.rc;thumbs()}refresh()}
+  for(const[i,v]of d.cov||[])pick(i,v);S.did=d.id;note()}
+const draftCard=()=>drafts().map(d=>`<div class="due"><div class="row"><div><small>${d.f?.id?'A change you did not save':'Not finished yet'}</small><div><b>${esc(draftName(d))}</b></div></div><button class="fit" data-act="resume" data-id="${esc(d.id)}">Continue</button></div><button class="link" data-act="discard" data-id="${esc(d.id)}">Discard</button></div>`).join('');
+
 /* ---------- windows ---------- */
 const fi=(id,label,v,x='')=>`<label id="${id}_l">${label}<input id="${id}" value="${esc(v)}" autocomplete="off" ${x}></label>`,fs=(id,label,l,v)=>`<label id="${id}_l">${label}<select id="${id}">${opts(l,v)}</select></label>`;
 const DEC='inputmode="decimal" placeholder="0"',ERR='<p id="ferr" class="err" hidden></p>';
 const val=i=>$(i)?.value.trim()??'',amtOf=i=>cents(val(i)),hide=(i,h)=>{const e=$(i+'_l');if(e)e.hidden=h};
 function show(title,body){S.ref=null;$('dlg').innerHTML=voice(`<div class="dh row"><h3 id="dt">${esc(title)}</h3><button class="fit" data-act="close">Close</button></div><div class="db stackf">${body}</div>`);if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0}
-function close(){S.own=null;S.form=null;S.imp=null;S.dl=null;if($('dlg').open)$('dlg').close();render()}
+function close(){if(leaveDraft())toast('Not saved. It is kept on Home, so you can finish it later.');S.own=null;S.form=null;S.imp=null;S.dl=null;if($('dlg').open)$('dlg').close();render()}
 /* Remembers which window is open, so an update of the page can bring it back. */
-const win=(n,...a)=>{S.own=null;S.form=null;S.imp=null;S.dl=[n,a];WIN[n](...a);refresh()};
+const win=(n,...a)=>{leaveDraft();S.own=null;S.form=null;S.imp=null;S.dl=[n,a];WIN[n](...a);refresh()};
 const delBtn=(a,id,t)=>`<button class="warn" data-act="${a}" data-id="${esc(id)}">${t}</button>`;
 const sure=(b,t='Tap again to confirm')=>{if(b.dataset.sure)return true;b.dataset.sure=1;b.textContent=t;return false};
 async function go(btn,fn){fail('');$('lkask')?.remove();btn.disabled=true;try{await fn()}catch(e){btn.disabled=false;fail(typeof e==='string'?e:wmsg(e));if(e?.lock)lockOffer(e)}}
-async function addTx(d){d=guard(d);const ref=S.ref??=db.collection('tx').doc(),x={who:myId(),by:myId(),at:new Date().toISOString(),rc:[],...d};await ref.set(x);put('tx',[...S.tx.filter(t=>t.id!==ref.id),{...x,id:ref.id}]);const n=norm({...x,id:ref.id});S.told=null;if(many()&&d.kind!=='move')try{S.told=cloud.tell(say(n))}catch{}return n}
-async function setTx(id,d){mineOnly([id]);d=guard(d,id);await db.doc('tx/'+id).set(d);put('tx',[...S.tx.filter(t=>t.id!==id),{...d,id}])}
-async function rmTx(ids){mineOnly(ids);for(const id of ids)await db.doc('tx/'+id).delete();put('tx',S.tx.filter(t=>!ids.includes(t.id)));for(const id of ids)await dropTalk('tx:'+id)}
+async function addTx(d){d=guard(d);const ref=S.ref??=db.collection('tx').doc(),x={who:myId(),by:myId(),at:new Date().toISOString(),rc:[],...d};await ref.set(x);put('tx',[...S.tx.filter(t=>t.id!==ref.id),{...x,id:ref.id}]);dropDraft();const n=norm({...x,id:ref.id});S.told=null;if(many()&&d.kind!=='move')try{S.told=cloud.tell(say(n))}catch{}return n}
+async function setTx(id,d){mineOnly([id]);d=guard(d,id);await db.doc('tx/'+id).set(d);put('tx',[...S.tx.filter(t=>t.id!==id),{...d,id}]);dropDraft()}
+async function rmTx(ids){mineOnly(ids);for(const id of ids)await db.doc('tx/'+id).delete();put('tx',S.tx.filter(t=>!ids.includes(t.id)));dropDraft();for(const id of ids)await dropTalk('tx:'+id)}
 const stillOpen=async id=>{const s=await db.doc('wants/'+id).get(),w=s.exists&&s.data();if(!w||w.closed)throw'This request was cancelled.';if(w.ans)throw`${person(w.ansBy)} already answered this.`};
 const raw=id=>{const{id:_,...d}=S.tx.find(t=>t.id===id);return d};
 
@@ -824,12 +858,13 @@ function getLoan(bid,amt,ex){
 const outSplit=(bid,amt,L)=>{const s={[bid]:-amt+(L?.need||0)};for(const k in L?.loan.from||{})s[k]=(s[k]||0)-L.loan.from[k];return s};
 
 function form(o){
-  S.own=null;S.dl=null;S.imp=null;S.form={id:null,kind:'out',date:today(),who:myId(),bank:mainBank().id,cat:'',icat:'work',amt:'',desc:'',place:'',one:'',plan:'',occ:'',rc:[],...o};const f=S.form;f.acc??=accDef(f.kind==='out');if(f.feev==null)Object.assign(f,feeDef(f.acc));drawForm()}
+  leaveDraft();S.own=null;S.dl=null;S.imp=null;S.form={id:null,kind:'out',date:today(),who:myId(),bank:mainBank().id,cat:'',icat:'work',amt:'',desc:'',place:'',one:'',plan:'',occ:'',rc:[],...o};const f=S.form;f.acc??=accDef(f.kind==='out');if(f.feev==null)Object.assign(f,feeDef(f.acc));drawForm()}
 const incOpts=k=>S.plans.filter(p=>p.type==='inc'&&(p.id===k||(!p.closed&&incNext(p)))).sort(byName).map(p=>[p.id,p.name+', '+money(p.amt)]);
 const planOpts=k=>S.plans.filter(p=>(p.type==='pledge'||p.type==='rec')&&(!p.closed||p.id===k)).sort(byName).map(p=>[p.id,(p.type==='pledge'?'Pledge: ':'Bill: ')+p.name]);
 function drawForm(){
   const f=S.form,out=f.kind==='out',old=f.id,top=catTop(f.cat)?.id||'',gs=plansOf('goal').filter(g=>balances()['g:'+g.id]>0||f.bank==='g:'+g.id),bl=[...banks().map(b=>[b.id,b.name]),...gs.map(g=>['g:'+g.id,'Goal: '+g.name])],po=planOpts(f.plan),io=f.hist?[]:incOpts(f.plan),tl=tops().map(c=>[c.id,c.name]);if(top&&!tl.some(x=>x[0]===top))tl.push([top,cat(top).name+' (removed)']);
   show(old?'Change entry':f.cnt?'Where did it come from?':'Add entry',`${f.cnt?'<p class="note">You counted more than the app knew about. Record it here, and it is shared between your split banks like any other income. The count is saved with it.</p>':`<div class="seg"><button data-act="kind" data-v="out" aria-pressed="${out}">Spent</button><button data-act="kind" data-v="in" aria-pressed="${!out}">Received</button></div>`}
+  ${!old&&!f.cnt&&!S.did&&!f.amt&&!f.desc&&!f.rc.length&&drafts().length?`<div class="note row"><span>Not finished yet: ${esc(draftName(drafts()[0]))}</span><button class="fit" data-act="resume" data-id="${esc(drafts()[0].id)}">Continue</button></div>`:''}
   ${out&&!old?shots('Start with the receipt, if you have one'):''}
   ${old||f.cnt?'':fs('f_nat','What kind of money is it?',out?[['','Spent, it is gone'],['owed','Lent, it will come back']]:[['','Income, ~ours~ to keep'],['owe','Borrowed, ~we~ must return it']],'')}
   <label>Amount<input id="f_amt" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(f.amt)}"></label>
@@ -844,7 +879,7 @@ function drawForm(){
   subs(f.cat);upForm();thumbs();if(old)addTalk('tx:'+old);if(!old&&!f.amt)$('f_amt').focus()}
 /* Fills the sub-category list for the chosen category. */
 function subs(c){const s=$('f_sub');if(!s)return;const l=kids(val('f_top'));s.innerHTML=opts([['','Not sure'],...l.map(k=>[k.id,k.name])],c)}
-function readForm(){const f=S.form;if(!f)return;for(const[k,i]of Object.entries({amt:'f_amt',desc:'f_desc',place:'f_place',date:'f_date',who:'f_who',bank:'f_bank',icat:'f_icat',one:'f_one',plan:'f_plan',acc:'f_acc',feev:'f_feev',feet:'f_feet',ty:'f_ty',taxv:'f_tax'}))if($(i))f[k]=$(i).value;if($('f_more'))f.more=$('f_more').checked;if($('f_keep'))f.keep=$('f_keep').checked;if($('f_top'))f.cat=val('f_sub')||val('f_top')}
+function readForm(){const f=S.form;if(!f)return;for(const[k,i]of Object.entries({amt:'f_amt',desc:'f_desc',place:'f_place',date:'f_date',who:'f_who',bank:'f_bank',icat:'f_icat',one:'f_one',plan:'f_plan',acc:'f_acc',feev:'f_feev',feet:'f_feet',ty:'f_ty',taxv:'f_tax'}))if($(i))f[k]=$(i).value;const ch=$('f_chg')?.dataset;if(ch){f.chg=ch.own;f.free=ch.free}if($('f_more'))f.more=$('f_more').checked;if($('f_keep'))f.keep=$('f_keep').checked;if($('f_top'))f.cat=val('f_sub')||val('f_top')}
 function formSplit(f,a){if(f.one)return{[f.one]:a};if(f.id&&f.oldKind==='in'&&f.oldAmt===a&&f.oldSplit&&!f.oldOne)return f.oldSplit;return split(a,f.rule||rule())}
 /* An income that keeps its amount and its banks keeps what it gave back. */
 const formSettle=(f,a,sp)=>f.hist?[]:f.id&&f.oldKind==='in'&&f.oldAmt===a&&(f.one||'')===(f.oldOne?bank(f.oldOne)?.id:'')?f.oldSettle||[]:settling(sp,f.id);
@@ -864,15 +899,17 @@ async function scanNow(b){
   try{const r=await scan.read(h.photo,today(),p=>{if(b.isConnected)b.textContent=p==null?'Getting the reader ready':`Reading ${Math.round(p*100)}%`});localStorage['family-reader']=1;if(holder()!==h||!box.isConnected)return;
     h.scan=r;const got=[],put_=(i,v,n)=>{const e=$(i);if(v&&e&&(!e.value||i.endsWith('_date')&&!h.id)){e.value=v;got.push(n)}};
     const own=!S.form;put_(own?'x_amt':'f_amt',r.amt?(r.amt%100?(r.amt/100).toFixed(2):String(r.amt/100)):'','the amount');put_(own?'x_place':'f_place',r.place,'the shop');put_(own?'x_date':'f_date',r.date,'the date');if(own)put_('x_rno',r.no,'the receipt number');
-    if(S.form)upForm();box.innerHTML=got.length?`<p class="note"><b>Check ${esc(got.length>1?got.slice(0,-1).join(', ')+' and '+got.at(-1):got[0])} against the receipt.</b> The reader can make mistakes.</p>`:'<p class="note">The reader could not make this one out. The photo is kept. Type the details yourself.</p>'}
+    if(S.form)upForm();note();box.innerHTML=got.length?`<p class="note"><b>Check ${esc(got.length>1?got.slice(0,-1).join(', ')+' and '+got.at(-1):got[0])} against the receipt.</b> The reader can make mistakes.</p>`:'<p class="note">The reader could not make this one out. The photo is kept. Type the details yourself.</p>'}
   catch{if(box.isConnected){b.disabled=false;b.textContent='Try reading it again';toast('The receipt was not read. The photo is still kept.')}}}
 /* Photos are made smaller first so they load quickly on mobile data. */
 async function shrink(file){if(!/^image\//.test(file.type)||file.type==='image/svg+xml')return file;try{const b=await createImageBitmap(file),k=Math.min(1,1400/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(o=>r(o&&o.size<file.size?o:file),'image/jpeg',.72))}catch{return file}}
-async function addFiles(files){const f=holder();const ph=files.find(x=>/^image\//.test(x.type));if(ph){f.photo=ph;f.scan=null;$('fscan').innerHTML=''}S.up=(S.up||0)+1;thumbs();$('fsave').disabled=true;try{for(const x of files){const b=await shrink(x),r=await assets.upload(b);f.rc.push({id:r.id,type:r.contentType||b.type})}}catch(e){fail(e?.message||'The photo did not upload. Try again.')}S.up--;if(holder()===f&&$('fsave')){$('fsave').disabled=!!S.up;$('f_file').value=$('f_cam').value='';thumbs()}}
+/* A photo that finishes after its window was closed still joins the unfinished entry. */
+const lateShot=f=>putDrafts(drafts().map(d=>d.id===f.did?{...d,...(d.f?{f:{...d.f,rc:f.rc}}:{rc:f.rc})}:d));
+async function addFiles(files){const f=holder();note();f.did=S.did;const ph=files.find(x=>/^image\//.test(x.type));if(ph){f.photo=ph;f.scan=null;$('fscan').innerHTML=''}S.up=(S.up||0)+1;thumbs();$('fsave').disabled=true;try{for(const x of files){const b=await shrink(x),r=await assets.upload(b);f.rc.push({id:r.id,type:r.contentType||b.type});if(holder()===f)note();else lateShot(f)}}catch(e){fail(e?.message||'The photo did not upload. Try again.')}S.up--;if(holder()===f&&$('fsave')){$('fsave').disabled=!!S.up;$('f_file').value=$('f_cam').value='';thumbs()}}
 function fail(m){const e=$('ferr');if(e){e.hidden=!m;e.textContent=m||'';if(m)e.scrollIntoView({block:'center'})}else if(m)toast(m)}
 let tt;function toast(m){$('toast').textContent=m;clearTimeout(tt);tt=setTimeout(()=>$('toast').textContent='',6000)}
 const wmsg=e=>e?.lock?lockMsg(e):e?.code==='quota_exceeded'?'The storage is full. Delete something first.':e?.code==='invalid_argument'?'This was not saved. Check what you typed, then try again.':'This was not saved. Check your connection and try again.';
-async function histWrite(id,fn){mineOnly([id]);const h=S.hist.find(t=>t.id===id),ref=db.doc('history/'+h.doc),s=await ref.get();if(!s.exists)throw{};await ref.set({...s.data(),rows:s.data().rows.flatMap(r=>r.id===id?fn(r):[r])})}
+async function histWrite(id,fn){mineOnly([id]);const h=S.hist.find(t=>t.id===id),ref=db.doc('history/'+h.doc),s=await ref.get();if(!s.exists)throw{};await ref.set({...s.data(),rows:s.data().rows.flatMap(r=>r.id===id?fn(r):[r])});dropDraft()}
 const repaid=id=>ledger().filter(t=>t.kind==='repay'&&t.loanOf===id),repaidTx=id=>repaid(id).filter(t=>!t.feeOf).map(t=>t.id);
 async function save(btn){
   readForm();const f=S.form,a=cents(f.amt),out=f.kind==='out',withCat=hasCat(f.bank);
@@ -916,7 +953,7 @@ function tale(t){
 function saved(t){
   S.form=null;S.dl=null;render(true);const oth=S.people.filter(p=>p.id!==myId()),txt=say(t),B=balances();
   const ph=oth.length===1?(oth[0].phone||'').replace(/\D/g,''):'',to=oth.length===1?oth[0].name:'the family',L=t.kind==='in'?bankLoans().filter(l=>B[l.to]>0):[];
-  show('Saved',`<p>${esc(txt)}</p>${t.mv?`<button data-act="ev" data-v="loan" data-id="${esc(t.id+'|'+Object.keys(t.loan.from)[0])}">Ways to settle the deficit</button>`:''}${L.length?`<h3>You can now put money back</h3><div class="strips" style="background:var(--bg)">${L.map(loanRow).join('')}</div>`:''}${t.keep?`<button class="pri" data-act="owned" data-v="${esc(t.id)}">Keep its guarantee details</button>`:''}${oth.length?`<p id="told" class="dim" style="margin:0">${esc(oth.length===1?to:'They')} will see it as new when opening this app.</p><a class="${t.keep?'':'pri'}" href="https://wa.me/${ph}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener" style="${t.keep?'color:inherit':''}">Tell ${esc(to)} on WhatsApp</a>`:''}<button data-act="add">Add another</button><button data-act="close">Done</button>`);
+  show('Saved',`<p>${esc(txt)}</p>${t.mv?`<button data-act="ev" data-v="loan" data-id="${esc(t.id+'|'+Object.keys(t.loan.from)[0])}">Ways to settle the deficit</button>`:''}${L.length?`<h3>You can now put money back</h3><div class="strips" style="background:var(--bg)">${L.map(loanRow).join('')}</div>`:''}${t.keep?`<button class="pri" data-act="owned" data-v="${esc(t.id)}">Keep its guarantee details</button>`:''}${oth.length?`<p id="told" class="dim" style="margin:0">${esc(oth.length===1?to:'They')} will see it as new when opening this app.</p><a class="${t.keep?'':'pri'}" href="https://wa.me/${ph}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener" style="${t.keep?'color:inherit':''}">Tell ${esc(to)} on WhatsApp</a>`:''}${drafts()[0]?`<button data-act="resume" data-id="${esc(drafts()[0].id)}">Continue ${esc(draftName(drafts()[0]))}</button>`:''}<button data-act="add">Add another</button><button data-act="close">Done</button>`);addShare(t);
   if(oth.length)S.told?.then(n=>{if(n&&$('told'))$('told').textContent=`${oth.length===1?to:'The others'} got a notification.`})}
 function open(id){
   const t=all().find(t=>t.id===id);if(!t)return;if(t.feeOf)return open(t.feeOf);if(t.p&&t.kind==='out'&&!t.count)return win('ptx',id);if(t.kind==='debt')return win('debt',id);
@@ -993,6 +1030,7 @@ const WIN={
   accRm(id){const a=place(id),P=pbal()[id]||0,l=places().filter(x=>x.id!==id&&!x.env).map(x=>[x.id,x.name]);
     show('Remove '+a.name,`<p>${P?`It holds ${esc(money(P))}. If you have already moved that money, choose where it is now.`:'It holds no money.'} Its past entries stay, and will show the place you choose here.</p>${fs('x_to2',P?`Its ${money(P)} and past entries go to`:'Its past entries go to',l,l[0][0])}${ERR}${delBtn('rmacc',id,'Remove '+esc(a.name))}`)},
   imtt(){show('IMTT tax',`<p>The government tax on money you transfer. The app adds it on top of the transfer charge of every bank and wallet. Swipes and cash withdrawals don’t have it.</p>${fi('x_imtt','IMTT tax on every transfer, %',imtt()||IMTT0(),'inputmode="decimal" placeholder="0 if none"')}<small>${imttTip()}</small><small>Past entries stay as they are.</small>${ERR}<button class="pri" data-act="saveimtt">Save</button>`)},
+  nofee(){show('Small amounts without charges',`<p>Payments up to this amount get no bank or wallet charge and no IMTT.</p>${fi('x_nofee','No charges up to and including',noFeeSet(),DEC)}<label class="ck"><input type="checkbox" id="x_nowd" ${S.set.nofeewd?'checked':''}>Cash withdrawals too</label><small>In 2026, swipes, transfers and IMTT were reported to be free up to US$5, but taking out cash was not. Check with your own bank or wallet. Type 0 to charge every payment.</small><small>Past entries stay as they are.</small>${ERR}<button class="pri" data-act="savenofee">Save</button>`)},
   bankEd(id){const b=id?S.set.banks.find(b=>b.id===id):{pct:0,of:'rest'},bal=id?balances()[id]:0;
     show(id?'Change bank':'Add a bank',`${fi('x_name','Name',b.name||'')}${b.main?'<small>This bank keeps whatever is left after the others.</small>':`${fi('x_pct','Percent',b.pct,DEC)}${fs('x_of','Taken from',[['all','The full income'],['rest','What is left after the first share']],b.of)}<label class="ck"><input type="checkbox" id="x_inv" ${b.inv?'checked':''}>Make an invoice for each income</label>`}<label class="ck"><input type="checkbox" id="x_rcp" ${b.rcp?'checked':''}>Payments need a receipt</label>${heldEd(id)}<div id="x_sum"></div>${ERR}<button class="pri" data-act="savebank" data-id="${esc(id)}">Save</button>
     ${id&&!b.main?`<h3>Remove this bank</h3>${fs('x_to',`Its ${esc(money(bal))} and past entries go to`,bankOpts().filter(x=>x[0]!==id),mainBank().id)}${delBtn('rmbank',id,'Remove '+esc(b.name))}`:''}`)},
@@ -1033,7 +1071,13 @@ async function saveOwn(id){const o=S.own,p=id?planDoc(id):{},n=val('x_name'),a=v
   if(!n)throw'Type what it is.';if(!(a>=0))throw'Enter the price as a number.';if(gu&&!date)throw'Choose the date it was bought.';if(gu==='d'&&!val('x_until'))throw'Choose the date the guarantee ends.';
   const until=!gu?'':gu==='d'?val('x_until'):step(date,parseInt(gu),'month');
   await savePlan(id,{...p,type:'own',name:n,amt:a,date,place:val('x_place'),tel:val('x_tel'),rno:val('x_rno'),serial:val('x_serial'),gu,until,note:val('x_note'),rc:o.rc,tx:o.tx,by:p.by||myId()})}
-async function shareOwn(p){const text=ownText(p),files=[];for(const r of p.rc||[])files.push(await cloud.file(r.id,p.name.replace(/[^\w-]+/g,'-')||'receipt'));const d={text,...(files.length&&{files})};
+const shareOwn=p=>sendOut(ownText(p),p.rc,p.name);
+/* The saved entry in a few lines. What the banks hold stays out, because it may go to someone outside the home. */
+const txText=t=>{const w=person(t.who),a=money(t.amt),on=' on '+nice(t.date);return[t.kind==='out'?`${w} spent ${a} on ${t.desc||catName(t)}${on}`:t.kind==='in'?`${w} received ${a} from ${t.desc||catName(t)}${on}`:`${t.desc||what(t)}, ${a}${on}`,t.place&&'Place: '+t.place,place(t.acc)&&(t.kind==='in'?'Into: ':'Paid with: ')+[place(t.acc).name,payName(t.ty,t.acc)].filter(Boolean).join(', '),t.fee&&'Charge: '+chargeText(t),t.note&&'Remark: '+t.note,t.kind==='out'&&catName(t)&&'Category: '+catName(t)].filter(Boolean).join('\n')};
+function shareTx(id,b){const t=all().find(t=>t.id===id);if(!t)return;b.disabled=true;if(t.rc?.length)toast('Getting the receipt');sendOut(txText(t),t.rc,t.desc||'receipt').then(()=>toast('')).catch(e=>toast(e?.name==='NotAllowedError'?'The receipt is ready now. Tap share again.':'It could not be shared. Check your connection and try again.')).finally(()=>{b.disabled=false})}
+/* Phones allow sharing only shortly after a tap, so receipts that took long to arrive are kept for the next tap. */
+const got_={};
+async function sendOut(text,rc,name){const files=[];for(const r of rc||[])files.push(got_[r.id]??=await cloud.file(r.id,name.replace(/[^\w-]+/g,'-')||'receipt'));const d={text,...(files.length&&{files})};
   if(navigator.canShare?.(d))return navigator.share(d).catch(e=>{if(e.name!=='AbortError')throw e});window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank','noopener')}
 WIN.reset=k=>{const ck=(i,t,on)=>`<label class="ck"><input type="checkbox" id="x_${i}" ${on?'checked':''}>${t}</label>`,h=S.hist.length,d=debts().filter(x=>x.left).length,p=S.plans.filter(p=>!p.closed&&p.type!=='own'&&!p.id.startsWith('fee-')).length;
   show(k==='all'?'Start from scratch':'Reset figures only',(k==='all'?`<p>This clears all ${S.tx.length+h} entries, and your banks, percentages, places, categories, bills, expected income, pledges, goals, debts, assets, budgets, comments, chat, locks and day plans.${pockets().length?' Pockets and their sign-ins stay, with nothing in them.':''} You then set the app up again, with tips on each step.</p>`
@@ -1240,9 +1284,9 @@ async function doImport(btn){
 const jump=f=>{S.f={q:'',who:S.tab==='year'?S.yw:'',bank:'',cat:'',m:S.ym||S.y||today().slice(0,4),miss:false,n:80,...f};S.tab='list';scrollTo(0,0);if($('dlg').open)close();render(true)};
 const inPay=(p,a)=>{const id=val(p+'_acc');return place(id)?{acc:id,ch:{[id]:a}}:{acc:''}};
 const redo=()=>{S.dirty=false;close();render(true)};
-async function savePlan(id,d){const ref=id?db.doc('plans/'+id):S.ref??=db.collection('plans').doc();await ref.set(d);put('plans',[...S.plans.filter(p=>p.id!==ref.id),{...d,id:ref.id}])}
+async function savePlan(id,d){const ref=id?db.doc('plans/'+id):S.ref??=db.collection('plans').doc();await ref.set(d);put('plans',[...S.plans.filter(p=>p.id!==ref.id),{...d,id:ref.id}]);dropDraft()}
 const planDoc=id=>{const{id:_,...d}=S.plans.find(p=>p.id===id);return d};
-async function rmPlan(id){await db.doc('plans/'+id).delete();put('plans',S.plans.filter(p=>p.id!==id))}
+async function rmPlan(id){await db.doc('plans/'+id).delete();put('plans',S.plans.filter(p=>p.id!==id));dropDraft()}
 const link=async(b,kind,x,text)=>{b.disabled=true;const was=b.textContent;b.textContent='Making the link';try{const u=await cloud.invite(kind,x);S.link=text+'\n'+u;show('Your link is ready',`<p>${esc(x.for)} It works once, for one week.</p><p class="note" style="overflow-wrap:anywhere">${esc(u)}</p><a class="pri" href="https://wa.me/${x.phone||''}?text=${encodeURIComponent(S.link)}" target="_blank" rel="noopener">Send on WhatsApp</a><button data-act="copylink">Copy the link</button>`);return true}catch{toast('The link was not made. Check your connection and try again.')}finally{b.disabled=false;b.textContent=was}};
 const pushState=()=>cloud.push.isOn().then(v=>{if(S.pushOn!==v){S.pushOn=v;if(S.tab==='news'||(S.tab==='set'&&S.sp==='phone'))render(true)}});
 const newPerson=()=>{const p={name:'',phone:'',order:S.people.length+1},id='p'+Date.now().toString(36);return db.doc('people/'+id).set(p).then(()=>put('people',[...S.people.filter(x=>x.id!==id),{...p,id}]))};
@@ -1281,7 +1325,7 @@ const act={
     go(b,async()=>{let r;try{r=await cloud.support({name:val('x_name'),amt:a,cur:S.set.currency,way:val('x_way'),note:val('x_note'),rc:o.rc.slice(0,3)})}catch{throw'It was not sent. Check your connection and try again.'}if(r.problem)throw r.problem;close();render(true);toast('Delivered. Thank you for keeping Trac€ going!')})},
   thank:async(e,b)=>{const t=val('ty_'+e.id);if(!t)return toast('Write a few words first.');b.disabled=true;try{const r=await cloud.thank(e.id,t,me()?.name||'');if(r.problem)throw r.problem;S.dirty=false;render(true);toast('Your thank-you is on its way')}catch(x){b.disabled=false;toast(typeof x==='string'?x:'It was not sent. Check your connection and try again.')}},
   leave:()=>win('leave'),
-  doleave:(e,b)=>{if(!val('x_pw'))return fail('Type your password.');if(!$('x_ok').checked)return fail('Tick the box to confirm.');if(!sure(b,'Tap again to remove it for good'))return;go(b,async()=>{await cloud.leave($('x_pw').value,!!e.v);$('dlg').close()})},
+  doleave:(e,b)=>{if(!val('x_pw'))return fail('Type your password.');if(!$('x_ok').checked)return fail('Tick the box to confirm.');if(!sure(b,'Tap again to remove it for good'))return;go(b,async()=>{await cloud.leave($('x_pw').value,!!e.v);S.form=S.dl=S.did=null;$('dlg').close()})},
   own:e=>win('own',e.id),owned:e=>win('ownEd',e.id||'',e.v||''),
   saveown:(e,b)=>go(b,async()=>{const id=e.id;await saveOwn(id);if(!id){S.tab='plans';S.pv='own'}close();render(true);toast('Saved')}),
   rmown:(e,b)=>{if(sure(b,'Tap again to delete for good'))go(b,async()=>{await rmPlan(e.id);close();toast('Deleted')})},
@@ -1346,8 +1390,8 @@ const act={
   bill:e=>{const[name,c,every='month']=BILLS[+e.v];win('plan','rec','',{name,cat:cat(c)?.id||'other',bank:mainBank().id,every,first:addDays(today(),1)})},addsub:e=>win('catEd','',e.id),
   tab:e=>{if(S.tab==='news')markSeen();if(S.tab!==e.v||e.v==='set')S.dirty=false;S.sp='';if(S.pv==='need')S.pv='cal';S.tab=e.v;scrollTo(0,0);render(true)},
   add:()=>form({}),income:()=>form({kind:'in'}),pay:e=>{const o=bank(e.id).inv?sum(invoices(e.id),i=>i.amt-i.paid):0;const v=envOf(e.id);form({...(v&&pbal()[v.id]>0&&{acc:v.id}),bank:e.id,desc:bank(e.id).main?'':bank(e.id).name,amt:o>0?String(o/100):''})},
-  close,open:e=>open(e.id),bank:e=>win('bank',e.id),cover:e=>win('cover',e.id),kind:e=>{readForm();const f=S.form;if(f.kind!==e.v&&!f.id){f.acc=accDef(e.v==='out');Object.assign(f,feeDef(f.acc))}if(f.kind!==e.v){f.plan='';f.occ='';f.more=false}f.kind=e.v;drawForm()},save:(e,b)=>save(b),
-  rmrc:e=>{holder().rc.splice(+e.v,1);thumbs()},
+  close,open:e=>open(e.id),bank:e=>win('bank',e.id),cover:e=>win('cover',e.id),kind:e=>{readForm();const f=S.form;if(f.kind!==e.v&&!f.id){f.acc=accDef(e.v==='out');Object.assign(f,feeDef(f.acc),{chg:'',free:''})}if(f.kind!==e.v){f.plan='';f.occ='';f.more=false}f.kind=e.v;drawForm();if(S.did)note()},resume:e=>resume(e.id),discard:(e,b)=>{if(!sure(b,'Tap again to discard it'))return;dropDraft(e.id);render(true)},sharetx:(e,b)=>shareTx(e.id,b),save:(e,b)=>save(b),
+  rmrc:e=>{holder().rc.splice(+e.v,1);thumbs();note()},
   conv:e=>{const t=all().find(t=>t.id===e.id);form({...fromTx(t),kind:e.v})},
   del:(e,b)=>{if(!sure(b,'Tap again to delete for good'))return;const id=e.id||S.form.id,t=all().find(t=>t.id===id);go(b,async()=>{if(t.hist){await histWrite(id,()=>[]);await dropTalk('tx:'+id)}else await rmTx([...(t.kind==='debt'?all().filter(p=>p.kind==='pay'&&p.debtId===id).map(p=>p.id):[]),...repaidTx(id),id]);close();toast('Deleted')})},
   more:()=>{S.f.n+=120;$('rows').innerHTML=rows()},
@@ -1385,6 +1429,7 @@ const act={
       const old=accFee(id),ev=val('x_every');let first=val('x_first');if(mon){if(ev==='end')first=step(first,0,'end');await savePlan('fee-'+id,{...(old?planDoc('fee-'+id):{}),type:'rec',name:name+' monthly fee',amt:mon,bank:mainBank().id,cat:'fees',every:ev,first,until:'',acc:id})}else if(old)await rmPlan('fee-'+id);
       redo();toast('Saved everywhere')})},
   accrm:e=>win('accRm',e.id),imtt:()=>win('imtt'),saveimtt:(e,b)=>{let v;try{v=readImtt()}catch(m){return fail(m)}go(b,async()=>{await setWrite(s=>{s.imtt=v});redo();toast('Saved everywhere')})},
+  nofee:()=>win('nofee'),savenofee:(e,b)=>{const v=val('x_nofee').replace(',','.')||'0',wd=$('x_nowd').checked;if(!(+v>=0))return fail('Enter an amount, or 0 to turn it off.');go(b,async()=>{await setWrite(s=>{s.nofee=v;s.nofeewd=wd});redo();toast('Saved everywhere')})},
   rmacc:(e,b)=>{if(!sure(b))return;const to=val('x_to2');go(b,async()=>{await setWrite(s=>{s.places??=rawPlaces().map(a=>({...a}));Object.assign(s.places.find(a=>a.id===e.id),{off:true,to})});if(accFee(e.id))await rmPlan('fee-'+e.id);redo();toast('Removed. Its money is now in '+place(to).name)})},
   doxfer:(e,b)=>{const a=amtOf('x_amt'),f=val('x_acc'),to=val('x_to');if(!(a>0))return fail('Enter the amount.');if(f===to)return fail('Choose two different places.');if(!val('x_date'))return fail('Choose the date.');let p,s={};
     try{p=readPay('x',a);if(!p.acc)p.ch={};if(p.fee)s=spend(mainBank().id,0,p.fee)}catch(m){return fail(m)}
@@ -1418,7 +1463,7 @@ const act={
   shift:e=>win('shift',e.id||''),fit:e=>win('fit',e.id),
   doshift:(e,b)=>{const f=val('x_from'),to=val('x_to'),a=amtOf('x_amt'),h=balances()[f]||0,k=owesBack(f,to);if(f===to)return fail('Choose two different banks.');if(k)return fail(`Put back the ${money(k.left)} that belongs to ${bank(to).name} first.`);if(!(a>0))return fail('Enter the amount.');if(a>h)return fail(`${bank(f).name} has only ${money(h)}.`);
 const x={due:val('x_due'),auto:$('x_auto').checked},why=val('x_why'),H=outside(f);
-    if(H.length)return go(b,async()=>{await sendAsk('move',f,a,why,{to,...x});close();toast('Request sent to '+names(H))});
+    if(H.length)return go(b,async()=>{await sendAsk('move',f,a,why,{to,...x});dropDraft();close();toast('Request sent to '+names(H))});
     go(b,async()=>saved(await addTx(moveDoc(f,to,a,x,why))))},
   doforgo:(e,b)=>{const l=bankLoans().find(l=>l.id===e.id),a=amtOf('x_fg');if(!(a>0))return fail('Enter the amount.');if(a>l.left)return fail(`Only ${money(l.left)} is short.`);go(b,async()=>saved(await addTx(forgo(l,a))))},
   dofit:(e,b)=>{const l=bankLoans().find(l=>l.id===e.id),B=fitBanks(),er=badPct(B);if(!l)return close();if(er)return fail(er);go(b,async()=>{await setWrite(d=>{for(const x of B){const y=d.banks.find(y=>y.id===x.id);if(y&&!y.main)y.pct=x.pct}});const t=await addTx(forgo(l,l.left));S.dirty=false;saved(t)})},
@@ -1448,8 +1493,11 @@ const x={due:val('x_due'),auto:$('x_auto').checked},why=val('x_why'),H=outside(f
   csv:async()=>{const t=[[...COLS,'Kept in or paid with','Remark'],...all().sort(byDate).map(t=>[t.date,t.desc,t.place,TYPE[t.kind],bank(t.bank)?.name,t.kind==='out'?catTop(t.cat)?.name:catName(t),t.kind==='out'&&cat(t.cat)?.parent?cat(t.cat).name:'',person(t.who),t.kind==='out'?t.amt/100:'',t.kind==='in'?t.amt/100:'',place(t.acc)?.name,t.note])].map(r=>r.map(q).join(',')).join('\n');try{await dl.save({filename:'trace-'+today()+'.csv',data:t})}catch(x){toast('The file was not saved.')}}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)act[b.dataset.act]?.(b.dataset,b)});
-$('dlg').addEventListener('cancel',e=>{e.preventDefault();close()});
+/* Leaving the camera or the file list without a picture sends the same event from the photo button. Only the window's own one closes the window. */
+$('dlg').addEventListener('cancel',e=>{if(e.target!==e.currentTarget)return;e.preventDefault();close()});
+$('dlg').addEventListener('close',()=>{if(!$('dlg').open&&(S.form||S.dl))close()});
 document.addEventListener('input',e=>{const t=e.target,i=t.id;
+  if(/^[fx]_(feev|feet|tax)$/.test(i)&&$(i[0]+'_chg'))$(i[0]+'_chg').dataset.own=1;
   if(/^[fx]_acc$/.test(i)&&$(i[0]+'_feev')){const d=feeDef(t.value);$(i[0]+'_feev').value=d.feev;$(i[0]+'_feet').value=d.feet}
   if(i==='hq'){S.hq=t.value;$('hg_l').hidden=!!t.value.trim();$('qa').innerHTML=voice(qaList())}
   else if('ty' in t.dataset)S.dirty=true;
@@ -1463,11 +1511,12 @@ document.addEventListener('input',e=>{const t=e.target,i=t.id;
   else if(i==='m_how'||t.dataset.o||t.dataset.m){S.dirty=true;if(t.dataset.m)$('m_how').value='type';monSum()}
   else if(t.dataset.r)recSum();
   else if(i==='f_desc'&&S.form.kind==='out'&&!S.form.touched){const m=all().filter(x=>x.kind==='out'&&low(x.desc)===low(t.value)).sort((a,b)=>byDate(b,a))[0];if(m&&S.form.bank===mainBank().id){if(banks().some(b=>b.id===m.bank))$('f_bank').value=m.bank;const c=cat(m.cat);if(c&&!c.off){$('f_top').value=catTop(c.id).id;subs(c.id)}}upForm()}
-  else if(i==='f_nat'){if(t.value){readForm();win('debtEd',t.value,'',{amt:S.form.amt,who:S.form.desc})}}
+  else if(i==='f_nat'){if(t.value){readForm();dropDraft();win('debtEd',t.value,'',{amt:S.form.amt,who:S.form.desc})}}
   else if(S.form&&/^f_/.test(i)&&!/^f_(file|cam|keep)$/.test(i)){if(/^f_(top|sub|bank)$/.test(i))S.form.touched=true;if(i==='f_top')subs('');if(i==='f_plan'&&S.form.kind==='in'){const p=S.plans.find(p=>p.id===t.value),f=S.form;f.occ='';if(p){$('f_icat').value=p.icat||'work';$('f_who').value=p.who||$('f_who').value;if(!val('f_desc'))$('f_desc').value=p.name;if(!val('f_amt'))$('f_amt').value=incLeft(p,incNext(p)||p.first)/100}}else if(i==='f_plan'){const p=S.plans.find(p=>p.id===t.value);S.form.occ='';if(p){S.form.touched=true;$('f_bank').value=bank(p.bank).id;const c=cat(p.cat);if(c){$('f_top').value=catTop(c.id).id;subs(c.id)}}}upForm()}
   else if(S.dl&&(/^x_/.test(i)||t.dataset.n))refresh();
   else if(i==='g_p')$('g_n').value=S.people.find(p=>p.id===t.value)?.name||'';
 });
+document.addEventListener('input',e=>{if(/^[fxc]_/.test(e.target.id)&&!/^f_(file|cam)$/.test(e.target.id)&&$('dlg').open&&(S.form||S.dl))note()});
 document.addEventListener('change',e=>{const t=e.target,k={fm:'m',fw:'who',fb:'bank',fc:'cat'}[t.id];
   if(k){S.f[k]=t.value;S.f.n=80;$('rows').innerHTML=rows()}
   else if(t.id==='fx'){S.f.miss=t.checked;$('rows').innerHTML=rows()}
@@ -1496,12 +1545,14 @@ async function start(){
   const use=cloud.use;
   const[d,u,a,x]=await Promise.all([use('db'),use('user'),use('assets'),use('downloads')]);db=d;assets=a;dl=x;
   S.uid=await u.id();
-  const timer=setTimeout(()=>{S.late=true;render()},10000);let once=false,toNews=/^#(news|chat)$/.test(location.hash)&&location.hash.slice(1),heard=null;const opened=now();if(toNews)history.replaceState(null,'',location.pathname);
+  const timer=setTimeout(()=>{S.late=true;render()},10000);let once=false,back=false,toNews=/^#(news|chat)$/.test(location.hash)&&location.hash.slice(1),heard=null;const opened=now();if(toNews)history.replaceState(null,'',location.pathname);
   const got=s=>{if(!s.metadata.fromCache&&ready()){clearTimeout(timer);S.late=false}
     render(!once&&ready());
     if(ready())once=true;
     if(toNews&&ready()&&me()&&!s.metadata.fromCache){const to=toNews;toNews=false;if(!S.set.setup)act[to]()}
-    if(!s.metadata.fromCache){if(ready()&&S.people.length)hear();gate()}};
+    if(!s.metadata.fromCache){if(ready()&&S.people.length)hear();gate();
+      /* The phone stopped the app in the middle of an entry, often while the camera was open. */
+      if(ready()&&me()&&!back){back=true;const d=drafts().find(d=>d.open&&Date.now()-Date.parse(d.at)<36e5);if(d&&!toNews&&!S.set.setup&&!$('dlg').open&&!chatOpen()){resume(d.id);if(S.did)toast('Here is the entry you were busy with.')}}}};
   const bad=e=>{clearTimeout(timer);S.err='The connection to your records stopped. Close this page and open it again.';if(ready())toast(S.err);else render()};
   const docs=s=>s.docs.map(d=>({...d.data(),id:d.id}));
   db.doc('settings/main').onSnapshot(s=>{if(s.exists)put('set',s.data());else if(!s.metadata.fromCache)S.set=false;got(s)},bad);

@@ -1,6 +1,6 @@
 /* Keeps the app itself on the phone, so it opens fast and without a connection. Family records are never kept here.
    VERSION is written by tools/stamp.mjs. Run that after changing any file, or phones keep the old copy. */
-const VERSION = 'a35600317a';
+const VERSION = 'a61ee4d21d';
 const NAME = 'family-app-', SHELL = NAME + VERSION, READER = 'family-reader-7.0.0';
 const FILES = ['./', 'app.css', 'theme.js', 'app.js', 'cloud.js', 'scan.js', 'guide.js', 'help.js', 'pocket.js', 'update.js', 'updates.json', 'config.js', 'manifest.webmanifest', 'vendor/supabase.js',
   'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-600-normal.woff2', 'fonts/inter-tight-latin-600-normal.woff2',

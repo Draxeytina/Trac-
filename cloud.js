@@ -96,7 +96,8 @@ const doc = path => ({
   id: last(path), path,
   async get() { const r = await ask(sb.from('docs').select('data,rev').eq('path', path).maybeSingle()); return { id: last(path), exists: !!r, data: () => r?.data, metadata: { fromCache: false } } },
   async set(d) { const data = copy(d), r = await ask(sb.from('docs').upsert({ home, path, data }, { onConflict: 'home,path' }).select('rev').single()); mark(path, { data, rev: r.rev }) },
-  async update(d) { const rev = await ask(sb.rpc('doc_merge', { p: path, patch: copy(d) })); if (!rev) throw trouble({ code: '23514', message: 'Not found' }); const h = store.get(path); mark(path, { data: { ...h?.data, ...copy(d) }, rev }) },
+  /* Another phone may have changed other fields just before. This phone may not have heard yet, so its copy counts as slightly older than the saved one, and the full record replaces it when it arrives. */
+  async update(d) { const rev = await ask(sb.rpc('doc_merge', { p: path, patch: copy(d) })); if (!rev) throw trouble({ code: '23514', message: 'Not found' }); const h = store.get(path); mark(path, { data: { ...h?.data, ...copy(d) }, rev: rev - .5 }) },
   async delete() { await ask(sb.from('docs').delete().eq('path', path)); mark(path, null) },
   onSnapshot: (fn, bad) => watch({ doc: path, fn, bad }),
 });
@@ -235,7 +236,7 @@ async function welcome(code, inside) {
     } catch { bad('This did not go through. Check your connection and try again.') }
   }));
 }
-async function forget() { out = true; uid = null; clearTimeout(keepT); store.clear(); links.clear(); for (const k of [ME, HOME, AS, 'family-push', 'family-tips', 'family-tips-off', 'family-copy', 'family-pocket']) localStorage.removeItem(k); await local.clear() }
+async function forget() { out = true; uid = null; clearTimeout(keepT); store.clear(); links.clear(); for (const k of [ME, HOME, AS, 'family-push', 'family-tips', 'family-tips-off', 'family-copy', 'family-pocket', 'trace-drafts', 'trace-pocket-draft']) localStorage.removeItem(k); await local.clear() }
 cloud.signOut = async () => { await push.off().catch(() => {}); await forget(); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); location.reload() };
 cloud.password = async p => { const { error } = await sb.auth.updateUser({ password: p }); if (error) throw error.code === 'weak_password' ? 'Choose a longer password.' : error.code === 'same_password' ? 'That is already your password.' : error.code === 'reauthentication_needed' ? 'Sign out, sign in again, then change it.' : 'The password was not changed. Check your connection and try again.' };
 
