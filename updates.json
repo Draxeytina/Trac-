@@ -1,4 +1,5 @@
 [
+  { "date": "2026-12-30", "new": ["Year now shows how much of its share each bank has paid out, such as 80% when 400 of 500 is spent.", "Year has a graph of what you earn each month, with the monthly average across it."] },
   { "date": "2026-12-28", "new": ["Pockets: give money to a helper or a child, who signs in, records what they buy and asks for more. They see only their own pocket. Add one under Settings, Pockets."] },
   { "date": "2026-12-27", "new": ["Trac€ tells you here when a new version is ready, and what is new in it."] }
 ]
