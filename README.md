@@ -21,6 +21,8 @@ Every person or family has a home of its own. Rules inside the database check ea
 
 A pocket is for a helper or a child. Its sign-in belongs to a home but gets no record of it: the same rules turn it away from everything, receipts included. What it sees comes from the `family` function, which picks out that one pocket field by field (`usePocket`). When you add something to the function, check that it still turns pockets away.
 
+Locked money and banks bound to a person are different: the app keeps those rules, not the database. They stop mistakes and make people ask first, among members who already share the same records.
+
 The person who owns the Supabase project can open the whole database from the Supabase dashboard. Tell the people you invite.
 
 ## Good to know
@@ -34,6 +36,7 @@ The person who owns the Supabase project can open the whole database from the Su
 - When `supabase/setup.sql` changes, run all of it again in the SQL editor, before deploying the function that needs it. It keeps every record.
 - The page for someone with a pocket, and its help, are in `pocket.js`.
 - After changing `supabase/functions/family`, deploy it again. Pushing to GitHub does not do that.
+- GitHub Pages normally publishes a merge within a minute or two. If phones don't get the new version, look at the run “pages build and deployment” under Actions. When GitHub has left it waiting, the next merge starts a new run, which publishes everything on the main branch.
 
 ## Parts made by others
 
