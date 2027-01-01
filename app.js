@@ -200,9 +200,16 @@ function render(force){
   nav();
   if(!force&&S.dirty&&(S.tab==='set'||S.tab==='year'))return;
   if(!force&&$('app').contains(document.activeElement)&&/INPUT|SELECT/.test(document.activeElement.tagName))return;
-  $('app').innerHTML=voice((S.late?'<p class="err">No connection. You can look, but new entries can’t be saved until it is back.</p>':'')+({home,list,plans,year,set,news}[S.tab])()+helpLink());
+  $('app').innerHTML=voice(waitBar()+({home,list,plans,year,set,news}[S.tab])()+helpLink());
   if(S.tab==='year'&&S.plan==='budget')budSum();
 }
+/* Says what is still only on this phone. It goes by itself, so there is nothing to do unless something was refused. */
+const waitN=()=>{const q=cloud.queue(),n=q.length,x=q.filter(v=>v.path.startsWith('tx/')).length;return`${n} ${x===n?(n===1?'entry':'entries'):n===1?'change':'changes'}`};
+function waitBar(){
+  const q=cloud.queue(),bad=q.some(v=>v.bad),one=q.length===1,see='<button class="link fit" data-act="waits">See them</button>'.replace('them',one?'it':'them');
+  if(S.late)return`<div class="note off row"><span><b>No connection.</b> ${q.length?`${waitN()} ${one?'is':'are'} saved on this ${dev()} and ${one?'goes':'go'} by ${one?'itself':'themselves'} when it is back.`:'You can still record entries. They are sent when it is back.'}</span>${q.length?see:''}</div>`;
+  return!q.length?'':bad?`<div class="note off row"><span class="err">Something could not be sent.</span>${see}</div>`:`<div class="note off row"><span>Sending ${waitN()} saved on this ${dev()}.</span>${see}</div>`}
+const waitName=v=>{const d=v.data||v.base||{},k=v.path.split('/')[0];return k==='tx'?[d.desc||what(norm({...d,id:'w'})),d.amt&&money(d.amt)].filter(Boolean).join(', '):k==='plans'?d.name||'Plan':k==='days'?'Day plan':k==='asks'?'Request':d.like?'Like':d.text?`“${short(d.text)}”`:'Message'};
 const helpLink=()=>{const t=S.tab==='set'?S.sp:S.tab==='plans'?S.pv:S.tab;return TRACE.TOPIC[t]?`<p style="margin:24px 0 0;text-align:center"><button class="link" data-act="help" data-v="${t}">Questions about this page?</button></p>`:''};
 const chargeText=t=>money(t.fee)+(t.tax?`, of which IMTT is ${money(t.tax)}`:'');
 const TYPE={in:'Income',out:'Spent',move:'Between banks',skip:'Moved, not counted',borrow:'Between banks',repay:'Between banks',goal:'Between banks',debt:'Moved, borrowed or lent',pay:'Moved, debt payment',xfer:'Moved, between places',count:'Moved, money counted',pocket:'Moved, pocket',env:'Moved, envelope'};
@@ -211,7 +218,7 @@ const what=t=>t.kind==='debt'?(t.debt.dir==='owe'?'Borrowed, to return':'Lent, t
 function entry(t){
   const out=t.kind==='out',b=out?bank(t.bank)?.name:'',c=catName(t);
   const bits=[out?[b,c].filter(Boolean).join(', '):t.kind==='in'?c:what(t),t.place,place(t.acc)?.name,many()&&person(t.who)].filter(Boolean);
-  return`<button class="strip" data-act="open" data-id="${esc(t.id)}"><span>${esc(t.desc||c||b)}</span>${t.kind==='move'||t.kind==='count'?'':`<span class="num">${sign(t)}${esc(money(t.amt))}</span>`}<small>${esc(bits.join(' · '))}${t.loan&&t.kind!=='borrow'?' · Part borrowed from another bank':''}${t.fee?' · '+(payName(t.ty,t.acc)?esc(payName(t.ty,t.acc))+' charge ':'Charge ')+esc(money(t.fee)):''}${t.rc?.length?' · Receipt attached':''}${needs(t)?' · <span class="err">Receipt missing</span>':''}${t.note?` · “${esc(t.note)}”`:''}${saidN('tx:'+t.id)}</small></button>`}
+  return`<button class="strip" data-act="open" data-id="${esc(t.id)}"><span>${esc(t.desc||c||b)}</span>${t.kind==='move'||t.kind==='count'?'':`<span class="num">${sign(t)}${esc(money(t.amt))}</span>`}<small>${esc(bits.join(' · '))}${t.loan&&t.kind!=='borrow'?' · Part borrowed from another bank':''}${t.fee?' · '+(payName(t.ty,t.acc)?esc(payName(t.ty,t.acc))+' charge ':'Charge ')+esc(money(t.fee)):''}${t.rc?.length?' · Receipt attached':''}${needs(t)?' · <span class="err">Receipt missing</span>':''}${t.note?` · “${esc(t.note)}”`:''}${saidN('tx:'+t.id)}${cloud.waits('tx/'+t.id)?' · <b>Waiting to be sent</b>':''}</small></button>`}
 const needs=t=>!t.hist&&!t.feeOf&&!t.count&&t.kind==='out'&&bank(t.bank)?.rcp&&!t.rc?.length;
 const evRow=(e,edit)=>`<button class="strip" data-act="ev" data-v="${esc(e.type)}" data-id="${esc(e.id)}" data-d="${e.date}" data-amt="${e.amt}" ${e.paid?'disabled':''}><span>${esc(e.name)}</span><span class="num">${e.inn?'+':''}${esc(money(e.amt))}</span><small class="${!e.paid&&e.date<today()?'err':''}">${e.paid?'Done, '+esc(nice(e.date)):esc(e.type==='inc'?when(e.date).replace('Due','Expected'):when(e.date))}${e.who&&S.people.length>1?' · '+esc(person(e.who)):''}${e.bank?' · '+esc(bank(e.bank).name):''}</small></button>`;
 const pct=x=>x>0&&x<1?'<1%':Math.round(x)+'%';
@@ -388,7 +395,7 @@ function about(on,to=myId()){
 const talkOf=on=>S.talk.filter(c=>c.on===on&&!c.like).sort((a,b)=>a.at<b.at?-1:1),likesOf=on=>S.talk.filter(c=>c.on===on&&c.like);
 const saidN=on=>{const n=talkOf(on).length,l=likesOf(on).length;return(n?` · ${n} comment${n>1?'s':''}`:'')+(l?` · ${l} like${l>1?'s':''}`:'')};
 function ago(at){const m=Math.round((Date.now()-new Date(at))/6e4),d=new Date(at);return m<1?'Just now':m<60?m+(m===1?' minute ago':' minutes ago'):m<720?(h=>h+(h===1?' hour ago':' hours ago'))(Math.round(m/60)):`${iso(d)===today()?'Today':nice(iso(d))} at ${pad(d.getHours())}:${pad(d.getMinutes())}`}
-const said=on=>{const L=likesOf(on),mine=L.some(l=>l.by===myId());return`${talkOf(on).map(c=>`<div class="cmt${c.by===myId()?' mine':''}"><small>${esc(c.by===myId()?'You':person(c.by))}${c.pk&&!c.by.startsWith('k:')?' to '+esc(pocket(c.pk)?.name):''} · ${esc(ago(c.at))}</small><p>${esc(c.text)}</p>${c.by===myId()?`<button class="link" data-act="untalk" data-id="${esc(c.id)}">Delete</button>`:''}</div>`).join('')}<div class="row"><small>${L.length?'Liked by '+esc(L.map(l=>l.by===myId()?'you':person(l.by)).join(' and ')):''}</small><button class="fit" data-act="like" aria-pressed="${mine}">${mine?'Liked':'Like'}</button></div>`};
+const said=on=>{const L=likesOf(on),mine=L.some(l=>l.by===myId());return`${talkOf(on).map(c=>`<div class="cmt${c.by===myId()?' mine':''}"><small>${esc(c.by===myId()?'You':person(c.by))}${c.pk&&!c.by.startsWith('k:')?' to '+esc(pocket(c.pk)?.name):''} · ${esc(ago(c.at))}${cloud.waits('talk/'+c.id)?' · Waiting to be sent':''}</small><p>${esc(c.text)}</p>${c.by===myId()?`<button class="link" data-act="untalk" data-id="${esc(c.id)}">Delete</button>`:''}</div>`).join('')}<div class="row"><small>${L.length?'Liked by '+esc(L.map(l=>l.by===myId()?'you':person(l.by)).join(' and ')):''}</small><button class="fit" data-act="like" aria-pressed="${mine}">${mine?'Liked':'Like'}</button></div>`};
 /* Added after the window is drawn, so what people typed never goes through the wording of the app. */
 /* A share button beside Close, on anything that was saved. */
 function addShare(t){if(!t||!(t.amt>0))return;$('dlg').querySelector('.dh [data-act=close]').insertAdjacentHTML('beforebegin',`<button class="fit shr" data-act="sharetx" data-id="${esc(t.id)}" aria-label="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a3 3 0 1 0-3-3 3 3 0 0 0 3 3zM6 15a3 3 0 1 0-3-3 3 3 0 0 0 3 3zM18 22a3 3 0 1 0-3-3 3 3 0 0 0 3 3zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>`)}
@@ -400,11 +407,11 @@ async function dropTalk(on){for(const c of S.talk.filter(c=>c.on===on))await dro
 /* Everything others did that this person may want to know, newest first. It is worked out from the records, so nothing has to be kept twice. */
 function feed(){
   const m=myId(),F=[],add=(at,key,text,go,x={})=>at&&F.push({at,key,text,go,...x});
-  for(const t of S.tx)if(t.by!==m)add(t.at,'tx:'+t.id,t.kind==='out'||t.kind==='in'?`${person(t.who)} ${t.kind==='in'?'received':'spent'} ${money(t.amt)}${t.desc?(t.kind==='in'?' from ':' on ')+t.desc:''}`:`${person(t.by)}: ${t.desc||what(norm(t))}${t.amt?', '+money(t.amt):''}`,'tx:'+t.id,{tx:true});
-  for(const c of S.talk)if(c.by!==m){const a=about(c.on);if(a)add(c.at,'talk:'+c.id,c.like?`${person(c.by)} likes ${a.name}`:`${person(c.by)} on ${a.name}: “${c.text}”`,c.on,{talk:true})}
-  for(const d of S.days)if(d.by!==m)add(d.upd||d.at,'day:'+d.id,`${person(d.by)} plans to spend ${money(sum(d.items))} ${dayOn(d.date)}`,'day:'+d.id);
+  for(const t of S.tx)if(t.by!==m)add(t.came||t.at,'tx:'+t.id,t.kind==='out'||t.kind==='in'?`${person(t.who)} ${t.kind==='in'?'received':'spent'} ${money(t.amt)}${t.desc?(t.kind==='in'?' from ':' on ')+t.desc:''}`:`${person(t.by)}: ${t.desc||what(norm(t))}${t.amt?', '+money(t.amt):''}`,'tx:'+t.id,{tx:true});
+  for(const c of S.talk)if(c.by!==m){const a=about(c.on);if(a)add(c.came||c.at,'talk:'+c.id,c.like?`${person(c.by)} likes ${a.name}`:`${person(c.by)} on ${a.name}: “${c.text}”`,c.on,{talk:true})}
+  for(const d of S.days)if(d.by!==m)add(d.came>(d.upd||'')?d.came:d.upd||d.at,'day:'+d.id,`${person(d.by)} plans to spend ${money(sum(d.items))} ${dayOn(d.date)}`,'day:'+d.id);
   for(const l of S.locks)if(l.by!==m&&bank(l.id))add(l.at,'lock:'+l.id,`${person(l.by)} locked ${money(l.amt)} in ${bank(l.id).name}`,'bank:'+l.id);
-  for(const a of S.asks)if(bank(a.bank)){if(a.by!==m)add(a.at,'ask:'+a.id,`${person(a.by)} ${askText(a)}${a.closed&&!a.ans?' (cancelled)':''}`,'bank:'+a.bank);else if(a.ans&&a.ansBy!==m)add(a.ansAt,'ans:'+a.id,`${person(a.ansBy)} said ${a.ans} to ${a.kind==='lower'?`a lower lock of ${money(a.amt)}`:a.kind==='move'?`moving ${money(a.amt)}`:money(a.amt)} from ${bank(a.bank).name}`,'bank:'+a.bank)}
+  for(const a of S.asks)if(bank(a.bank)){if(a.by!==m)add(a.came||a.at,'ask:'+a.id,`${person(a.by)} ${askText(a)}${a.closed&&!a.ans?' (cancelled)':''}`,'bank:'+a.bank);else if(a.ans&&a.ansBy!==m)add(a.ansAt,'ans:'+a.id,`${person(a.ansBy)} said ${a.ans} to ${a.kind==='lower'?`a lower lock of ${money(a.amt)}`:a.kind==='move'?`moving ${money(a.amt)}`:money(a.amt)} from ${bank(a.bank).name}`,'bank:'+a.bank)}
   for(const w of S.wants)if(pocket(w.p)){if(w.kind==='ask')add(w.at,'want:'+w.id,wantText(w)+(w.closed?' (cancelled)':''),'want:'+w.id);else if(countOff(w))add(w.at,'want:'+w.id,`${pocket(w.p).name} counted ${money(w.amt)}. The app said ${money(Math.max(0,w.said))}`,'pocket:'+w.p)}
   for(const p of S.pockets)add(p.joined,'join:'+p.id,`${p.name} joined`,'pocket:'+p.id);
   for(const p of S.people)if(p.id!==m&&p.uid)add(p.joined,'join:'+p.id,`${p.name} joined`,'');
@@ -428,12 +435,12 @@ function news(){
 /* ---------- chat: one conversation for the home. It has its own window, so drawing a page never touches what is being typed. ---------- */
 const BUBBLE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12.5h5"/></svg>';
 const chatOn=()=>!!(ready()&&!S.set.setup&&many()&&me()),chatOpen=()=>$('chat').open;
-const chatNew=()=>{const m=me(),from=m?.chat||m?.joined||'';return m?S.chat.filter(c=>c.by!==m.id&&c.at>from):[]};
+const chatNew=()=>{const m=me(),from=m?.chat||m?.joined||'';return m?S.chat.filter(c=>c.by!==m.id&&(c.came||c.at)>from):[]};
 function chatBtn(){const b=$('chatb'),on=chatOn(),n=on?chatNew().length:0;b.hidden=!on||chatOpen();if(!on&&chatOpen())$('chat').close();b.setAttribute('aria-label',`Chat${n?`, ${n} new`:''}`);b.innerHTML=BUBBLE+(n?`<b>${n>99?'99+':n}</b>`:'')}
 const chatEnd=()=>{const l=$('chl');return l.scrollHeight-l.scrollTop-l.clientHeight<40};
 const chatMsg=id=>[...$('chl').querySelectorAll('.cmt')].find(x=>x.dataset.m===id);
 /* What was read is kept as the time of the last message, so a phone with a wrong clock does not hide new ones. */
-function chatRead(){if(!chatOpen()||document.hidden||!chatEnd())return;const p=me(),l=chatNew();if(l.length){const chat=l.reduce((a,c)=>c.at>a?c.at:a,'');put('people',S.people.map(x=>x.id===p.id?{...x,chat}:x));db.doc('people/'+p.id).update({chat}).catch(()=>{})}$('chn').hidden=true}
+function chatRead(){if(!chatOpen()||document.hidden||!chatEnd())return;const p=me(),l=chatNew();if(l.length){const chat=l.reduce((a,c)=>(c.came||c.at)>a?c.came||c.at:a,'');put('people',S.people.map(x=>x.id===p.id?{...x,chat}:x));db.doc('people/'+p.id).update({chat}).catch(()=>{})}$('chn').hidden=true}
 /* Reactions are kept on the message, one field for each person, so two people reacting at once never undo each other. */
 const FACES=[['👍','Thumbs up'],['❤️','Love'],['😂','Laughing'],['😮','Surprised'],['😢','Sad'],['🙏','Thank you'],['👏','Well done'],['🎉','Celebrate']];
 const SMILE='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="13.5" r="7.5"/><path d="M7.5 15.5a3.6 3.6 0 0 0 6 0M8 11.5v.01M13 11.5v.01M19.5 2v6M16.5 5h6"/></svg>';
@@ -449,7 +456,7 @@ function drawChat(end){
   if(!chatOpen()||!chatOn())return;
   const l=$('chl'),stay=!end&&!chatEnd(),top=l.scrollTop,seen=[...l.querySelectorAll('.cmt')].find(x=>x.offsetTop+x.offsetHeight>l.offsetTop+top),from=seen?.offsetTop,on=l.contains(document.activeElement)&&document.activeElement.dataset,L=[...S.chat].sort((a,b)=>a.at<b.at?-1:1),away=others().filter(p=>!p.uid);let day='';
   l.innerHTML=(cloud.older?'<button data-act="chatmore">Show earlier messages</button>':'')+L.map(c=>{const d=new Date(c.at),on=iso(d),mine=c.by===myId(),F=faces(c),h=on===day?'':`<p class="day">${on===today()?'Today':esc(nice(on))}</p>`;day=on;
-    return`${h}<div class="cmt${mine?' mine':''}" data-m="${esc(c.id)}"><small>${esc(mine?'You':person(c.by))} · ${pad(d.getHours())}:${pad(d.getMinutes())}</small><p>${esc(c.text)}</p><div class="faces">${F.chips}${mine?`<button class="link" data-act="unchat" data-id="${esc(c.id)}">Delete</button>`:''}</div></div>${F.pick}`}).join('')
+    return`${h}<div class="cmt${mine?' mine':''}" data-m="${esc(c.id)}"><small>${esc(mine?'You':person(c.by))} · ${pad(d.getHours())}:${pad(d.getMinutes())}${cloud.waits('chat/'+c.id)?' · Waiting to be sent':''}</small><p>${esc(c.text)}</p><div class="faces">${F.chips}${mine?`<button class="link" data-act="unchat" data-id="${esc(c.id)}">Delete</button>`:''}</div></div>${F.pick}`}).join('')
     +(L.length?'':`<p class="dim">Nothing here yet. Write about anything. Everyone in your home can read it.</p>`)+(away.length?`<p class="dim">${esc(away.map(p=>p.name).join(' and '))} ${away.length>1?'have':'has'} not joined yet, and can read this after joining.</p>`:'');
   /* The message at the top of the window stays where it was, whatever was added above or below it. */
   const same=stay&&seen&&chatMsg(seen.dataset.m);l.scrollTop=!stay?l.scrollHeight:same?top+same.offsetTop-from:top;
@@ -674,6 +681,7 @@ async function steady(fn){for(let i=0;;i++)try{return await fn()}catch(e){if(i>4
 const plain=o=>JSON.parse(JSON.stringify(o));
 const copyName=b=>{const d=new Date(b.at);return`${b.kind==='file'?'Brought in from a file':b.kind==='back'?'Before an older copy was brought back':b.kind==='all'?'Before starting from scratch':'Before the figures were reset'}, ${nice(iso(d))} at ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 async function readAll(){
+  if(cloud.queue().length)throw'Something you saved without a connection is still waiting to be sent. Connect, wait until it is gone, then try again.';
   const items=[],s=await steady(()=>db.doc('settings/main').get());if(!s.exists||s.metadata?.fromCache)throw{};items.push(['settings/main',plain(s.data())]);
   for(const c of['people','pockets',...COLL]){const q=await steady(()=>db.collection(c).get());if(q.metadata?.fromCache)throw{};for(const d of q.docs)items.push([c+'/'+d.id,plain(d.data())])}
   return items}
@@ -688,7 +696,7 @@ async function saveCopy(kind,items){
 async function copyText(id,n){let t='';for(let i=0;i<n;i++){const s=await steady(()=>db.doc(`backups/${id}/parts/${i}`).get());if(!s.exists)throw'Part of this copy is missing.';t+=s.data().s}return t}
 async function loadCopies(){try{const q=await db.collection('backups').get();S.baks=q.docs.map(d=>({...d.data(),id:d.id})).filter(b=>b.parts).sort((a,b)=>a.at<b.at?1:-1)}catch{S.baks=Object.assign([],{err:true})}if(S.tab==='set'&&S.sp==='reset')render(true)}
 /* Works through [path, data] pairs. No data means delete. What is left stays in S.ops.l, so a second try carries on. */
-async function runOps(b){const l=S.ops.l,n=l.length;while(l.length){const[p,d]=l[0];b.textContent=`Working, ${n-l.length+1} of ${n}`;await steady(()=>d?db.doc(p).set(d):db.doc(p).delete());l.shift()}S.ops=null}
+async function runOps(b){const l=S.ops.l,n=l.length;while(l.length){const[p,d]=l[0];b.textContent=`Working, ${n-l.length+1} of ${n}`;await steady(()=>d?db.doc(p).set(d,true):db.doc(p).delete(true));l.shift()}S.ops=null}
 /* The screen stays still while records are being cleared or brought back. */
 const still=async fn=>{S.busy=true;try{await fn()}finally{S.busy=false}};
 const pending=k=>S.ops?.key===k;
@@ -753,7 +761,7 @@ async function readCopy(file){let l;try{l=JSON.parse(await file.text())}catch{}i
 async function firstCopy(file){
   const l=await readCopy(file),main=l.find(x=>x[0]==='settings/main'),ops=[...l.filter(x=>x!==main).map(([p,d])=>{if(p.startsWith('pockets/')){const{joined:_,...x}=d;return[p,x]}if(!p.startsWith('people/'))return[p,d];const{uid:_,seen:_s,...x}=d;return[p,x]}),main],n=ops.length;
   const say=t=>{const e=$('ferr');e.hidden=false;e.className='';e.textContent=t};
-  while(ops.length){say(`Bringing in ${n-ops.length+1} of ${n}`);await steady(()=>db.doc(ops[0][0]).set(ops[0][1]));ops.shift()}}
+  while(ops.length){say(`Bringing in ${n-ops.length+1} of ${n}`);await steady(()=>db.doc(ops[0][0]).set(ops[0][1],true));ops.shift()}}
 /* A copy brought in later joins the list of copies, and nothing changes until it is chosen there. */
 async function laterCopy(file){const l=await readCopy(file),main=l.find(x=>x[0]==='settings/main');await saveCopy('file',[main,...l.filter(x=>x!==main)]);S.baks=null;await loadCopies();toast('The copy is in the list below')}
 async function fullCopy(){const items=await readAll();await dl.save({filename:'trace-copy-'+today()+'.json',data:JSON.stringify(items)});localStorage['family-copy']=today()}
@@ -908,7 +916,7 @@ const lateShot=f=>putDrafts(drafts().map(d=>d.id===f.did?{...d,...(d.f?{f:{...d.
 async function addFiles(files){const f=holder();note();f.did=S.did;const ph=files.find(x=>/^image\//.test(x.type));if(ph){f.photo=ph;f.scan=null;$('fscan').innerHTML=''}S.up=(S.up||0)+1;thumbs();$('fsave').disabled=true;try{for(const x of files){const b=await shrink(x),r=await assets.upload(b);f.rc.push({id:r.id,type:r.contentType||b.type});if(holder()===f)note();else lateShot(f)}}catch(e){fail(e?.message||'The photo did not upload. Try again.')}S.up--;if(holder()===f&&$('fsave')){$('fsave').disabled=!!S.up;$('f_file').value=$('f_cam').value='';thumbs()}}
 function fail(m){const e=$('ferr');if(e){e.hidden=!m;e.textContent=m||'';if(m)e.scrollIntoView({block:'center'})}else if(m)toast(m)}
 let tt;function toast(m){$('toast').textContent=m;clearTimeout(tt);tt=setTimeout(()=>$('toast').textContent='',6000)}
-const wmsg=e=>e?.lock?lockMsg(e):e?.code==='quota_exceeded'?'The storage is full. Delete something first.':e?.code==='invalid_argument'?'This was not saved. Check what you typed, then try again.':'This was not saved. Check your connection and try again.';
+const wmsg=e=>e?.lock?lockMsg(e):e?.code==='quota_exceeded'?'The storage is full. Delete something first.':e?.code==='invalid_argument'?'This was not saved. Check what you typed, then try again.':S.late?'This can’t be changed without a connection. Try again when it is back.':'This was not saved. Check your connection and try again.';
 async function histWrite(id,fn){mineOnly([id]);const h=S.hist.find(t=>t.id===id),ref=db.doc('history/'+h.doc),s=await ref.get();if(!s.exists)throw{};await ref.set({...s.data(),rows:s.data().rows.flatMap(r=>r.id===id?fn(r):[r])});dropDraft()}
 const repaid=id=>ledger().filter(t=>t.kind==='repay'&&t.loanOf===id),repaidTx=id=>repaid(id).filter(t=>!t.feeOf).map(t=>t.id);
 async function save(btn){
@@ -953,7 +961,7 @@ function tale(t){
 function saved(t){
   S.form=null;S.dl=null;render(true);const oth=S.people.filter(p=>p.id!==myId()),txt=say(t),B=balances();
   const ph=oth.length===1?(oth[0].phone||'').replace(/\D/g,''):'',to=oth.length===1?oth[0].name:'the family',L=t.kind==='in'?bankLoans().filter(l=>B[l.to]>0):[];
-  show('Saved',`<p>${esc(txt)}</p>${t.mv?`<button data-act="ev" data-v="loan" data-id="${esc(t.id+'|'+Object.keys(t.loan.from)[0])}">Ways to settle the deficit</button>`:''}${L.length?`<h3>You can now put money back</h3><div class="strips" style="background:var(--bg)">${L.map(loanRow).join('')}</div>`:''}${t.keep?`<button class="pri" data-act="owned" data-v="${esc(t.id)}">Keep its guarantee details</button>`:''}${oth.length?`<p id="told" class="dim" style="margin:0">${esc(oth.length===1?to:'They')} will see it as new when opening this app.</p><a class="${t.keep?'':'pri'}" href="https://wa.me/${ph}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener" style="${t.keep?'color:inherit':''}">Tell ${esc(to)} on WhatsApp</a>`:''}${drafts()[0]?`<button data-act="resume" data-id="${esc(drafts()[0].id)}">Continue ${esc(draftName(drafts()[0]))}</button>`:''}<button data-act="add">Add another</button><button data-act="close">Done</button>`);addShare(t);
+  const wt=cloud.waits('tx/'+t.id);show(wt?'Saved on this '+dev():'Saved',`<p>${esc(txt)}</p>${wt?'<p class="note">It is sent by itself when the connection is back. Open the app then, so that it can go.</p>':''}${t.mv?`<button data-act="ev" data-v="loan" data-id="${esc(t.id+'|'+Object.keys(t.loan.from)[0])}">Ways to settle the deficit</button>`:''}${L.length?`<h3>You can now put money back</h3><div class="strips" style="background:var(--bg)">${L.map(loanRow).join('')}</div>`:''}${t.keep?`<button class="pri" data-act="owned" data-v="${esc(t.id)}">Keep its guarantee details</button>`:''}${oth.length?`<p id="told" class="dim" style="margin:0">${esc(oth.length===1?to:'They')} will see it as new ${wt?'after it is sent':'when opening this app'}.</p><a class="${t.keep?'':'pri'}" href="https://wa.me/${ph}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener" style="${t.keep?'color:inherit':''}">Tell ${esc(to)} on WhatsApp</a>`:''}${drafts()[0]?`<button data-act="resume" data-id="${esc(drafts()[0].id)}">Continue ${esc(draftName(drafts()[0]))}</button>`:''}<button data-act="add">Add another</button><button data-act="close">Done</button>`);addShare(t);
   if(oth.length)S.told?.then(n=>{if(n&&$('told'))$('told').textContent=`${oth.length===1?to:'The others'} got a notification.`})}
 function open(id){
   const t=all().find(t=>t.id===id);if(!t)return;if(t.feeOf)return open(t.feeOf);if(t.p&&t.kind==='out'&&!t.count)return win('ptx',id);if(t.kind==='debt')return win('debt',id);
@@ -975,6 +983,7 @@ const imttTip=()=>`In 2026 IMTT was 2% on US dollars and 1.5% on ZiG. The 2027 b
 const TYPICAL={pos:'0.75',wd:'2',tr:'1'},rmPlace=id=>places().filter(a=>!a.env).length>1?`<button class="warn" data-act="accrm" data-id="${esc(id)}">Remove ${esc(place(id).name)}</button>`:'';
 const readImtt=()=>{const v=val('x_imtt').replace(',','.');if(v===''||!(+v>=0&&+v<100))throw'Enter the IMTT tax as a percentage, or 0 if there is none.';return v};
 const WIN={
+  waits(){const q=cloud.queue(),bad=q.some(v=>v.bad);show('Waiting to be sent',q.length?`<p>${bad?'The ones in red were refused. Try again, or remove them from this '+dev()+'.':'These are saved on this '+dev()+'. They go by themselves when there is a connection and the app is open.'}</p><div class="split">${q.map(v=>`<div><span>${esc(waitName(v))}<br><small class="${v.bad?'err':''}">${v.bad?'Could not be sent':v.data?v.base?'Change':'New':'Deleted'} · ${esc(ago(v.at))}</small></span>${v.bad?`<button class="fit" data-act="giveup" data-id="${esc(v.path)}">Remove</button>`:''}</div>`).join('')}</div>${ERR}<button class="pri" data-act="sendnow">${bad?'Try again':'Send now'}</button>`:'<p>Everything is sent.</p>')},
   bank(id){const b=bank(id),bal=balances()[id]||0,l=ledger().filter(t=>t.split[id]).sort((a,c)=>byDate(c,a)),L=bankLoans().filter(x=>x.lender===id||x.to===id);
     show(b.name,`<div class="big ${bal<0?'neg':''}">${esc(money(bal))}</div><small>${b.main?'Keeps what is left after the other banks.':`${esc(b.pct)}% of ${b.of==='all'?'the full income':'what is left after the first share'}`}</small>
     <button class="pri" data-act="pay" data-id="${esc(id)}">Record a payment from ${esc(b.name)}</button>${heldBox(id)}${lockBox(id)}${bal>0&&banks().length>1&&!b.goal?`<button data-act="shift" data-id="${esc(id)}">Move money to another split bank</button>`:''}${shorts()[id]?`<div class="split"><div><span>Should hold, by ~our~ percentages</span>${M(should(id))}</div><div><span>Holds now</span>${M(bal)}</div><div><b class="err">Short</b>${M(shorts()[id])}</div></div>`:''}${bal<0?`<button data-act="cover" data-id="${esc(id)}">Bring it back to zero</button>`:''}${b.goal?'':envBox(id)}
@@ -1301,14 +1310,17 @@ const act={
     try{await savePeople()}catch(x){return toast(typeof x==='string'?x:wmsg(x))}const p=S.people.find(p=>p.id===e.id);
     if(e.v==='join')return link(b,'join',{as:p.id,phone:p.phone,for:`Send it only to ${p.name}. It lets them into your family’s records.`},`${p.name}, open this link to join our family on Trac€:`);
     return link(b,'password',{user:p.uid,phone:p.phone,for:`Send it only to ${p.name}. It lets them choose a new password.`},`${p.name}, open this link to choose a new password for Trac€:`)},
+  waits:()=>win('waits'),
+  sendnow:(e,b)=>{if(!navigator.onLine)return fail('There is no connection yet.');b.disabled=true;b.textContent='Sending';cloud.again()},
+  giveup:(e,b)=>{if(sure(b,'Tap again to remove it'))go(b,()=>cloud.giveUp(e.id))},
   copylink:async(e,b)=>{try{await navigator.clipboard.writeText(S.link);b.textContent='Copied'}catch{toast('Press and hold the link to copy it.')}},
   install:()=>cloud.install().then(()=>render(true)),
   pushon:async(e,b)=>{b.disabled=true;b.textContent='Turning on';try{await cloud.push.on();toast('Notifications are on')}catch(x){toast(typeof x==='string'?x:'Notifications were not turned on. Check your connection and try again.')}S.pushOn=await cloud.push.isOn();render(true)},
   pushoff:async(e,b)=>{b.disabled=true;await cloud.push.off().catch(()=>{});S.pushOn=await cloud.push.isOn();render(true)},
   pushtest:async(e,b)=>{b.disabled=true;try{const r=await cloud.push.test();toast(r.sent?'Sent. It should show in a moment.':'It could not be sent. Turn notifications off and on again.')}catch{toast('It could not be sent. Check your connection.')}b.disabled=false},
   newpw:async(e,b)=>{const p=$('s_pw').value;if(p.length<8)return toast('Use at least 8 characters.');b.disabled=true;try{await cloud.password(p);$('s_pw').value='';toast('Password changed')}catch(x){toast(x)}b.disabled=false},
-  signout:(e,b)=>{if(sure(b,'Tap again to sign out')){b.disabled=true;cloud.signOut()}},
-  fullcopy:async(e,b)=>{b.disabled=true;try{await fullCopy();toast('Copy saved to your downloads')}catch{toast('The copy was not saved. Check your connection and try again.')}render(true)},
+  signout:(e,b)=>{const n=cloud.queue().length;if(sure(b,n?`${waitN()} not sent yet. Tap again to lose ${n===1?'it':'them'} and sign out`:'Tap again to sign out')){b.disabled=true;cloud.signOut()}},
+  fullcopy:async(e,b)=>{b.disabled=true;try{await fullCopy();toast('Copy saved to your downloads')}catch(x){toast(typeof x==='string'?x:'The copy was not saved. Check your connection and try again.')}render(true)},
   scan:(e,b)=>scanNow(b),
   tipgo:e=>{const t=tipList().find(t=>t.key===e.id);for(const[a,v,id]of t?.go||[])act[a]({v,id})},tipnext:()=>{S.ti=(S.ti||0)+1;render(true)},
   tipok:e=>{localStorage[HID]=JSON.stringify({...tipsHid(),[e.id]:addDays(today(),14)});S.ti=0;render(true)},
@@ -1541,10 +1553,12 @@ navigator.serviceWorker?.addEventListener('message',e=>{if(!ready()||S.set.setup
 
 /* ---------- saved data ---------- */
 async function start(){
-  cloud.onlate=v=>{S.late=v;render()};cloud.oninstall=()=>{if(S.tab==='set'&&S.sp==='phone')render(true)};
+  cloud.onlate=v=>{S.late=v;render()};
+  let wn=0,wt=0;cloud.onqueue=()=>{clearTimeout(wt);wt=setTimeout(()=>{const n=cloud.queue().length;if(wn&&!n)toast('Everything is sent');wn=n;if(S.dl?.[0]==='waits'&&$('dlg').open)WIN.waits();render()},300)};
+  cloud.onlost=()=>toast('Something you changed without a connection had been deleted by then, so the change is gone.');cloud.oninstall=()=>{if(S.tab==='set'&&S.sp==='phone')render(true)};
   const use=cloud.use;
   const[d,u,a,x]=await Promise.all([use('db'),use('user'),use('assets'),use('downloads')]);db=d;assets=a;dl=x;
-  S.uid=await u.id();
+  S.uid=await u.id();wn=cloud.queue().length;
   const timer=setTimeout(()=>{S.late=true;render()},10000);let once=false,back=false,toNews=/^#(news|chat)$/.test(location.hash)&&location.hash.slice(1),heard=null;const opened=now();if(toNews)history.replaceState(null,'',location.pathname);
   const got=s=>{if(!s.metadata.fromCache&&ready()){clearTimeout(timer);S.late=false}
     render(!once&&ready());
@@ -1566,7 +1580,7 @@ async function start(){
   for(const c of['talk','locks','asks','days','notices','pockets','wants'])db.collection(c).onSnapshot(s=>{put(c,docs(s));if(c==='talk'&&$('dlg').open)reTalk();got(s)},bad);
   let heardChat=null,heardFace=null;
   db.collection('chat').onSnapshot(s=>{put('chat',docs(s));chatBtn();drawChat();if(s.metadata.fromCache)return;
-    const had=heardChat;heardChat=new Set(S.chat.map(c=>c.id));if(had&&!chatOpen()&&chatOn()){const l=chatNew().filter(c=>!had.has(c.id)&&c.at>opened);if(l.length&&l.length<4){const c=l.at(-1);toast(`${person(c.by)}: ${short(c.text)}`)}}
+    const had=heardChat;heardChat=new Set(S.chat.map(c=>c.id));if(had&&!chatOpen()&&chatOn()){const l=chatNew().filter(c=>!had.has(c.id)&&(c.came||c.at)>opened);if(l.length&&l.length<4){const c=l.at(-1);toast(`${person(c.by)}: ${short(c.text)}`)}}
     const F=S.chat.filter(c=>c.by===myId()).flatMap(c=>facesOf(c).filter(([p])=>p!==myId()).map(([p,f])=>({k:c.id+p+f,p,f,c}))),felt=heardFace;heardFace=new Set(F.map(x=>x.k));
     if(felt&&!chatOpen()&&chatOn()){const l=F.filter(x=>!felt.has(x.k));if(l.length&&l.length<4){const x=l.at(-1);toast(`${person(x.p)} reacted ${x.f} to “${short(x.c.text)}”`)}}},bad);
   db.collection('tx').onSnapshot(s=>{put('tx',docs(s));
