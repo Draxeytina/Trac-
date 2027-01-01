@@ -6,7 +6,7 @@ const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=
 const MON='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const INCATS=[{id:'work',name:'Work and business'},{id:'side',name:'Side income'},{id:'gift',name:'Gift'},{id:'oneoff',name:'One-off, such as a sale'}];
 const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>iso(new Date());
-const S={set:null,people:null,tx:null,hist:null,bud:null,plans:null,uid:null,tab:'home',late:false,err:'',
+const S={mv:'bank',set:null,people:null,tx:null,hist:null,bud:null,plans:null,uid:null,tab:'home',late:false,err:'',
   f:{q:'',who:'',bank:'',cat:'',m:'',miss:false,n:80},y:null,ym:'',yw:'',plan:'look',by:null,per:'y',sp:'',nd:'w1',nx:false,pv:'cal',cm:'',cd:'',ct:'',dirty:false,form:null,imps:[],gifts:[],imp:null,dl:null,ref:null,
   talk:[],locks:[],asks:[],days:[],notices:[],chat:[],pockets:[],wants:[]};
 let db=null,assets=null,dl=null,known=null,N=null;
@@ -118,9 +118,11 @@ function readPay(p,amt,ex){const id=val(p+'_acc'),a=place(id),f=feeIn(p,amt);if(
 const feeBank=(bid,fee,ex)=>{const m=mainBank().id;return bid===m||(balances(ex)[m]||0)>=fee?m:bid};
 const coverAll=(bid,amt,fee,ex,old)=>cover(bid,amt+(fee&&feeBank(bid,fee,ex)===bid?fee:0),ex,old);
 function spend(bid,amt,fee,ex){const fb=fee?feeBank(bid,fee,ex):'',tot=amt+(fb===bid?fee:0),L=getLoan(bid,tot,ex),sp=outSplit(bid,tot,L);if(fb===bid)sp[bid]+=fee;return{split:sp,...(L&&{loan:L.loan}),...(fee&&{feeBank:fb,fsplit:{[fb]:-fee}})}}
+const canSpend=()=>{const P=pbal();return sum(places(),a=>usable(a,P[a.id]))+Math.max(0,loose())};
+const looseCard=()=>{const u=loose();return`<div class="due"><div class="row"><div><small>${u>0?'Has no place yet':'Places hold more than the split banks, by'}</small><div class="num">${esc(money(Math.abs(u)))}</div></div><button class="fit" data-act="count">${u>0?'Say where it is':'Check it'}</button></div></div>`};
 function wherePanel(){
-  const P=pbal(),u=loose(),l=places(),can=sum(l,a=>usable(a,P[a.id]))+Math.max(0,u),grp=Object.keys(PT).map(k=>[k,l.filter(a=>a.type===k)]).filter(x=>x[1].length);
-  return`<h2>Where the money is</h2>${u?`<div class="due"><div class="row"><div><small>${u>0?'Has no place yet':'Places hold more than the split banks, by'}</small><div class="num">${esc(money(Math.abs(u)))}</div></div><button class="fit" data-act="count">${u>0?'Say where it is':'Check it'}</button></div></div>`:''}
+  const P=pbal(),l=places(),can=canSpend(),grp=Object.keys(PT).map(k=>[k,l.filter(a=>a.type===k)]).filter(x=>x[1].length);
+  return`<h2>Where the money is</h2>${loose()?looseCard():''}
   <div class="strips">${grp.map(([k,x])=>x.map(a=>{const b=P[a.id],c=usable(a,b);return`<button class="strip" data-act="acc" data-id="${esc(a.id)}"><span>${esc(a.name)}</span>${M(b)}${k==='cash'?'':`<small>${PT[k]}${c<b?` · You can use ${esc(money(c))} after the highest charge`:''}</small>`}</button>`}).join('')).join('')}${pockets().filter(p=>P['k_'+p.id]).map(pocketRow).join('')}</div>${l.some(unset)?'<button data-act="sect" data-v="kept" style="margin-top:10px">Set the swipe, withdrawal and transfer charges</button>':''}
   <div class="split" style="background:var(--panel);margin-top:2px">${grp.map(([k,x])=>`<div><small>${{cash:'All cash',bank:'All in bank accounts',wallet:'All in wallets'}[k]}</small>${M(sum(x,a=>P[a.id]))}</div>`).join('')}${inPockets()?`<div><small>In pockets</small>${M(inPockets())}</div>`:''}<div><b>You can really spend</b>${M(can)}</div>${held(balances())?`<div><small>Locked, part of the money above</small>${M(held(balances()))}</div>`:''}</div>
   <div class="wrap" style="margin-top:12px"><button data-act="xfer">Move money</button><button data-act="count">Count the money</button></div>`}
@@ -187,8 +189,11 @@ const goalPace=g=>pace(g.amt,goalGot(g),sum(goalMoves(g).filter(thisM),t=>t.spli
 const expInc=()=>S.bud[today().slice(0,4)]?.income||base(String(+today().slice(0,4)+1)).inc;
 
 /* ---------- views ---------- */
-const ICON={home:'M3 11l9-7 9 7v9H3zM10 20v-6h4v6',list:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',add:'M12 5v14M5 12h14',plans:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',year:'M4 20V10M10 20V4M16 20v-7M21 20H3',set:'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6'};
-function nav(){$('nav').hidden=false;$('nav').innerHTML='<div class="nb"><img src="icons/logo.svg" alt="" width="44" height="44"><b>Trac€</b></div>'+[['home','Home'],['list','Entries'],['add','Add'],['plans','Plans'],['year','Year'],['set','Settings']].map(([k,n])=>`<button ${k==='add'?'class="add" data-act="add"':`data-act="tab" data-v="${k}" ${S.tab===k?'aria-current="page"':''}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${n}${k==='home'&&S.tab!=='home'&&S.tab!=='news'&&unread()?'<b class="dot" aria-label="New notifications"></b>':''}</button>`).join('')}
+const ICON={home:'M3 11l9-7 9 7v9H3zM10 20v-6h4v6',list:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',add:'M12 5v14M5 12h14',plans:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',year:'M4 20V10M10 20V4M16 20v-7M21 20H3',set:'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6',money:'M3 7h18v12H3zM3 11h18M16 15h2',more:'M5 12h.01M12 12h.01M19 12h.01',out:'M12 19V5M6 11l6-6 6 6',inn:'M12 5v14M6 13l6 6 6-6',move:'M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4',day:'M5 6l2 2 3-3M13 7h7M5 16l2 2 3-3M13 17h7',help:'M9 9a3 3 0 115 2c-1 1-2 1.5-2 3M12 18h.01'};
+const icon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
+/* A phone's bar has room for five. The pages marked w stand in the menu of a wider screen, and under More on a phone. */
+const NAV=[['home','Home'],['money','Money'],['list','Entries','w'],['add','Add'],['plans','Plans'],['year','Year','w'],['set','Settings','w'],['more','More','m']];
+function nav(){$('nav').hidden=false;const under=NAV.some(x=>x[2]==='w'&&x[0]===S.tab);$('nav').innerHTML='<div class="nb"><img src="icons/logo.svg" alt="" width="44" height="44"><b>Trac€</b></div>'+NAV.map(([k,n,c=''])=>`<button ${k==='add'?'class="add" data-act="add"':`class="${c}" data-act="tab" data-v="${k}" ${S.tab===k||(k==='more'&&under)?'aria-current="page"':''}`}>${icon(k)}${n}${k==='home'&&!/^(home|news)$/.test(S.tab)&&unread()?'<b class="dot" aria-label="New notifications"></b>':''}</button>`).join('')}
 function render(force){
   chatBtn();
   if(S.set===false){if(!S.fresh){S.fresh=true;$('nav').hidden=true;$('app').innerHTML=fresh()}return}
@@ -200,7 +205,7 @@ function render(force){
   nav();
   if(!force&&S.dirty&&(S.tab==='set'||S.tab==='year'))return;
   if(!force&&$('app').contains(document.activeElement)&&/INPUT|SELECT/.test(document.activeElement.tagName))return;
-  $('app').innerHTML=voice(waitBar()+({home,list,plans,year,set,news}[S.tab])()+helpLink());
+  $('app').innerHTML=voice(waitBar()+({home,money:moneyV,todo:todoV,more:moreV,list,plans,year,set,news}[S.tab])()+helpLink());
   if(S.tab==='year'&&S.plan==='budget')budSum();
 }
 /* Says what is still only on this phone. It goes by itself, so there is nothing to do unless something was refused. */
@@ -210,7 +215,7 @@ function waitBar(){
   if(S.late)return`<div class="note off row"><span><b>No connection.</b> ${q.length?`${waitN()} ${one?'is':'are'} saved on this ${dev()} and ${one?'goes':'go'} by ${one?'itself':'themselves'} when it is back.`:'You can still record entries. They are sent when it is back.'}</span>${q.length?see:''}</div>`;
   return!q.length?'':bad?`<div class="note off row"><span class="err">Something could not be sent.</span>${see}</div>`:`<div class="note off row"><span>Sending ${waitN()} saved on this ${dev()}.</span>${see}</div>`}
 const waitName=v=>{const d=v.data||v.base||{},k=v.path.split('/')[0];return k==='tx'?[d.desc||what(norm({...d,id:'w'})),d.amt&&money(d.amt)].filter(Boolean).join(', '):k==='plans'?d.name||'Plan':k==='days'?'Day plan':k==='asks'?'Request':d.like?'Like':d.text?`“${short(d.text)}”`:'Message'};
-const helpLink=()=>{const t=S.tab==='set'?S.sp:S.tab==='plans'?S.pv:S.tab;return TRACE.TOPIC[t]?`<p style="margin:24px 0 0;text-align:center"><button class="link" data-act="help" data-v="${t}">Questions about this page?</button></p>`:''};
+const helpLink=()=>{const t=S.tab==='set'?S.sp:S.tab==='plans'?S.pv:S.tab;return t!=='home'&&TRACE.TOPIC[t]?`<p style="margin:24px 0 0;text-align:center"><button class="link" data-act="help" data-v="${t}">Questions about this page?</button></p>`:''};
 const chargeText=t=>money(t.fee)+(t.tax?`, of which IMTT is ${money(t.tax)}`:'');
 const TYPE={in:'Income',out:'Spent',move:'Between banks',skip:'Moved, not counted',borrow:'Between banks',repay:'Between banks',goal:'Between banks',debt:'Moved, borrowed or lent',pay:'Moved, debt payment',xfer:'Moved, between places',count:'Moved, money counted',pocket:'Moved, pocket',env:'Moved, envelope'};
 const sign=t=>t.kind==='in'||(t.kind==='debt'&&t.debt.dir==='owe')||(t.kind==='pay'&&t.dir==='owed')?'+':/^(out|debt|pay)$/.test(t.kind)?'-':'';
@@ -223,34 +228,50 @@ const needs=t=>!t.hist&&!t.feeOf&&!t.count&&t.kind==='out'&&bank(t.bank)?.rcp&&!
 const evRow=(e,edit)=>`<button class="strip" data-act="ev" data-v="${esc(e.type)}" data-id="${esc(e.id)}" data-d="${e.date}" data-amt="${e.amt}" ${e.paid?'disabled':''}><span>${esc(e.name)}</span><span class="num">${e.inn?'+':''}${esc(money(e.amt))}</span><small class="${!e.paid&&e.date<today()?'err':''}">${e.paid?'Done, '+esc(nice(e.date)):esc(e.type==='inc'?when(e.date).replace('Due','Expected'):when(e.date))}${e.who&&S.people.length>1?' · '+esc(person(e.who)):''}${e.bank?' · '+esc(bank(e.bank).name):''}</small></button>`;
 const pct=x=>x>0&&x<1?'<1%':Math.round(x)+'%';
 const prog=(got,total,red)=>`<span class="bar"><i class="${red?'r':''}" style="width:${total?Math.min(100,Math.max(0,got/total*100)):0}%"></i></span>`;
+/* ---------- what needs someone: one list, which Home counts in one row ---------- */
+const DUE=b=>`<div class="due"><div class="row">${b}</div></div>`;
+function needList(B){
+  const d=today(),l=drafts().map(x=>({n:'Finish '+draftName(x),h:draftCard(x)}));
+  for(const a of toAnswer())l.push({n:person(a.by)+' '+askText(a),h:DUE(`<span>${esc(person(a.by))} ${esc(askText(a))}</span><button class="fit" data-act="news">Answer</button>`)});
+  for(const w of openWants())l.push({n:wantText(w),h:DUE(`<span>${esc(wantText(w))}</span><button class="fit" data-act="want" data-id="${esc(w.id)}">Answer</button>`)});
+  for(const b of banks().filter(b=>B[b.id]<0))l.push({n:b.name+' is below zero',h:DUE(`<div><small>${esc(b.name)} is below zero</small><div class="num">${esc(money(B[b.id]))}</div></div><button class="fit" data-act="cover" data-id="${esc(b.id)}">Fix this</button>`)});
+  for(const b of banks().filter(b=>b.inv)){const o=invoices(b.id).filter(i=>i.paid<i.amt),v=sum(o,i=>i.amt-i.paid);if(o.length)l.push({n:`Pay ${b.name.toLowerCase()} ${money(v)}`,h:DUE(`<div><small>${esc(b.name)} to pay, ${o.length} open invoice${o.length>1?'s':''}</small><div class="num">${esc(money(v))}</div></div><button class="fit" data-act="pay" data-id="${esc(b.id)}">Pay ${esc(b.name.toLowerCase())}</button>`)})}
+  if(ledger().length&&loose())l.push({n:'Say where your money is',h:looseCard()});
+  return l}
+/* Everything dated that is late or falls in the next two weeks. Home counts what is late or due within a week, and income only once its day has come. */
+const dueSoon=()=>{const d=today();return[...events('2000-01-01',addDays(d,-61)).filter(e=>!e.rep),...events(addDays(d,-60),addDays(d,14))].filter(e=>!e.paid&&e.type!=='goal')};
+const dueNow=e=>e.date<=(e.inn?today():addDays(today(),6));
+const guarEnds=()=>plansOf('own').filter(p=>p.until>=today()&&p.until<=addDays(today(),30));
+function needCard(B){
+  const l=[...needList(B).map(x=>x.n),...dueSoon().filter(dueNow).map(e=>`${e.name} ${money(e.amt)}`),...guarEnds().map(p=>`${p.name}: guarantee ends soon`)],n=l.length;
+  return n?`<button class="due needs" data-act="tab" data-v="todo"><b>${n===1?'1 thing needs you':n+' things need you'}</b>${CHEV}<small>${esc(l.slice(0,3).join(', '))}</small></button>`:''}
+function todoV(){
+  const B=balances(),l=needList(B),up=dueSoon(),g=guarEnds(),L=bankLoans();
+  return`<div class="back"><button data-act="tab" data-v="home">Back</button><h2>What needs you</h2></div>${l.map(x=>x.h).join('')}${l.length||up.length||g.length||L.length?'':'<p class="dim">Nothing right now.</p>'}
+  ${up.length?`<h2>Due soon</h2><div class="strips">${up.slice(0,12).map(e=>evRow(e)).join('')}</div>${up.length>12?`<button data-act="pv" data-v="cal" style="margin-top:10px">See all ${up.length}</button>`:''}`:''}
+  ${g.length?`<h2>Guarantee ending soon</h2><div class="strips">${g.map(ownRow).join('')}</div>`:''}
+  ${L.length?`<h2>To put back in ~our~ banks</h2><div class="strips">${L.map(loanRow).join('')}</div>`:''}`}
+const SHORT=[['add','out','Spent'],['income','inn','Income'],['movepick','move','Move'],['pv','day','Plan the day','day']];
+const more=(t,n,v)=>`<div class="sec"><h2>${t}</h2><button class="link fit" data-act="tab" data-v="${v}">${n}</button></div>`;
+/* Home answers three things: how much there is, what needs someone, and what happened last. All else has a page of its own. */
 function home(){
-  const B=balances(),tot=Object.values(B).reduce((a,b)=>a+b,0),max=Math.max(1,...banks().map(b=>Math.abs(B[b.id]))),d=today(),m=d.slice(0,7);
-  const w=new Date();w.setDate(w.getDate()-(w.getDay()+6)%7);const ws=iso(w);
-  const outs=all().filter(t=>t.kind==='out'),mo=outs.filter(t=>t.date.slice(0,7)===m),bud=S.bud[d.slice(0,4)],bt=bud?Object.values(bud.cats||{}).reduce((a,b)=>a+b,0):0,mm=sum(mo.filter(isExp));
-  const inP=inPockets(B),inGoals=sum(Object.entries(B).filter(([k])=>k.startsWith('g:')),x=>x[1]),D=debts(),owe=sum(D.filter(x=>x.d.dir==='owe'),x=>x.left),owed=sum(D.filter(x=>x.d.dir==='owed'),x=>x.left);
-  let h=`<section class="hero ${money(tot).length>7?'long':''}"><div class="row"><p style="margin:0">All ~our~ money</p>${bell()}</div><h1 class="big ${tot<0?'neg':''}">${esc(money(tot))}</h1>${inGoals||owe||inP>0?`<p class="dim" style="margin:6px 0 0">${[inGoals&&`${money(inGoals)} of it is set aside for goals`,inP>0&&`${money(inP)} is in pockets`,owe&&`you owe ${money(owe)} to others`].filter(Boolean).map(esc).join(', and ').replace(/^y/,'Y')}.</p>`:''}</section>`+dayStrip(),c1='',c2='';
-  const hero=h;h=draftCard()+tipCard();
-  for(const a of toAnswer())h+=`<div class="due"><div class="row"><span>${esc(person(a.by))} ${esc(askText(a))}</span><button class="fit" data-act="news">Answer</button></div></div>`;
-  for(const w of openWants())h+=`<div class="due"><div class="row"><span>${esc(wantText(w))}</span><button class="fit" data-act="want" data-id="${esc(w.id)}">Answer</button></div></div>`;
-  for(const b of banks().filter(b=>B[b.id]<0))h+=`<div class="due"><div class="row"><div><small>${esc(b.name)} is below zero</small><div class="num">${esc(money(B[b.id]))}</div></div><button class="fit" data-act="cover" data-id="${esc(b.id)}">Fix this</button></div></div>`;
-  for(const b of banks().filter(b=>b.inv)){const o=invoices(b.id).filter(i=>i.paid<i.amt);if(o.length)h+=`<div class="due"><div class="row"><div><small>${esc(b.name)} to pay, ${o.length} open invoice${o.length>1?'s':''}</small><div class="num">${esc(money(sum(o,i=>i.amt-i.paid)))}</div></div><button class="fit" data-act="pay" data-id="${esc(b.id)}">Pay ${esc(b.name.toLowerCase())}</button></div></div>`}
-  const side=h;h='';
-  const up=[...events('2000-01-01',addDays(d,-61)).filter(e=>!e.rep),...events(addDays(d,-60),addDays(d,14))].filter(e=>!e.paid&&e.type!=='goal');
-  if(S.plans.some(p=>!/^(goal|own)$/.test(p.type)&&!p.closed)||owe)h+=`<h2>Coming up</h2>`+needRow();
-  if(up.length)h+=`<h2>Due soon</h2><div class="strips">${up.slice(0,8).map(e=>evRow(e)).join('')}</div>${up.length>8?`<button data-act="tab" data-v="plans" style="margin-top:10px">See all ${up.length}</button>`:''}`;
-  const gu=plansOf('own').filter(p=>p.until>=d&&p.until<=addDays(d,30));if(gu.length)h+=`<h2>Guarantee ending soon</h2><div class="strips">${gu.map(ownRow).join('')}</div>`;
-  const L=bankLoans();if(L.length)h+=`<h2>To put back in ~our~ banks</h2><div class="strips">${L.map(loanRow).join('')}</div>`;
-  if(pockets().length)h+=`<h2>Pockets</h2><div class="strips">${pockets().map(pocketRow).join('')}</div>`;
-  if(ledger().length)h+=wherePanel();
-  const sh=shorts();h+=`<h2>What it is for: split banks</h2><div class="strips">${banks().map(b=>`<button class="strip" data-act="bank" data-id="${esc(b.id)}"><span>${esc(b.name)}</span>${M(B[b.id])}${prog(Math.abs(B[b.id]),max,B[b.id]<0)}${sh[b.id]?`<small class="err">${esc(money(sh[b.id]))} short. It should hold ${esc(money(should(b.id,B)))}</small>`:''}${floor(b.id)?`<small>${esc(money(floor(b.id)))} is locked</small>`:''}${envLine(b.id,B)}</button>`).join('')}</div>${banks().length>1&&banks().some(b=>B[b.id]>0)?'<button data-act="shift" style="margin-top:10px">Move money between split banks</button>':''}`;
-  if(!ledger().length)h+=`<p class="dim" style="margin-top:12px">The banks start at zero. Add your next income and it splits by itself, or enter what you already hold.</p><button data-act="recon">Enter what ~we~ hold now</button>`;
-  c1=h;h=going();
-  const G=plansOf('goal');if(G.length)h+=`<h2>Goals</h2><div class="strips">${G.map(goalRow).join('')}</div>`;
-  if(owe||owed)h+=`<h2>Debts</h2><div class="panel"><div class="row"><div><small>~We~ owe</small><br>${M(owe)}</div><div><small>Owed to ~us~</small><br>${M(owed)}</div><button class="fit" data-act="pv" data-v="debt">Open</button></div></div>`;
-  h+=`<h2>Spending</h2><div class="panel"><div class="three"><div><small>Today</small>${M(sum(outs.filter(t=>t.date===d)))}</div><div><small>This week</small>${M(sum(outs.filter(t=>t.date>=ws&&t.date<=d)))}</div><div><small>${MON[+m.slice(5)-1]}</small>${M(sum(mo))}</div></div>${bt?`<div class="bar" style="margin-top:14px"><i class="${mm>bt?'r':''}" style="width:${Math.min(100,mm/bt*100)}%"></i></div><small>Expenses: ${esc(money(mm))} of the ${esc(money(bt))} budget this month</small>`:''}</div>`;
-  const last=all().filter(t=>t.kind!=='skip'&&!t.feeOf).sort((a,b)=>byDate(b,a)).slice(0,5);
-  c2=h+`<h2>Latest</h2><div class="strips">${last.map(entry).join('')}</div>`;
-  return two(hero,side)+two(c1,c2)}
+  const B=balances(),tot=Object.values(B).reduce((a,b)=>a+b,0),mb=mainBank(),sh=shorts(),on=ledger().length,can=on?Math.min(B[mb.id]-floor(mb.id),canSpend()):0;
+  const bk=[mb,...banks().filter(b=>b.id!==mb.id).sort((a,b)=>B[b.id]-B[a.id])],last=all().filter(t=>t.kind!=='skip'&&!t.feeOf).sort((a,b)=>byDate(b,a)).slice(0,5);
+  return two(`<section class="hero ${money(tot).length>7?'long':''}"><div class="top"><img src="icons/logo.svg" alt="" width="36" height="36"><b>Trac€</b><i></i>${chatOn()?`<button class="bell fit" id="chath" data-act="chat">${chatFace()}</button>`:''}${bell()}</div><p>All ~our~ money</p><h1 class="big ${tot<0?'neg':''}">${esc(money(tot))}</h1>${can>0?`<p class="dim">You can spend ${esc(money(can))} from ${esc(mb.name)}</p>`:''}</section>
+  <div class="short">${SHORT.map(([a,k,n,v])=>`<button data-act="${a}" ${v?`data-v="${v}"`:''}><span>${icon(k)}</span>${n}</button>`).join('')}</div>${needCard(B)}
+  ${more('Split banks','See all '+banks().length,'money')}<div class="banks">${bk.map(b=>{const v=money(B[b.id]);return`<button data-act="bank" data-id="${esc(b.id)}"><small>${esc(b.name)}</small><span class="num ${B[b.id]<0?'neg':''}" style="--n:${v.length}">${esc(v)}</span>${sh[b.id]?`<small class="err">${esc(money(sh[b.id]))} short</small>`:''}</button>`}).join('')}</div>${on?'':startNote()}`,
+  `${more('Latest','See all','list')}<div class="strips last">${last.map(entry).join('')||'<div class="strip dim">Nothing recorded yet</div>'}</div>`)}
+const startNote=()=>`<p class="dim" style="margin-top:12px">The banks start at zero. Add your next income and it splits by itself, or enter what you already hold.</p><button data-act="recon">Enter what ~we~ hold now</button>`;
+/* ---------- money: what it is for, where it is, and pockets. A phone shows one at a time, a computer all of them. ---------- */
+function moneyV(){
+  const B=balances(),max=Math.max(1,...banks().map(b=>Math.abs(B[b.id]))),sh=shorts(),L=bankLoans(),K=pockets(),v=S.mv==='pocket'&&!K.length?'bank':S.mv;
+  const inP=inPockets(B),inG=sum(Object.entries(B).filter(([k])=>k.startsWith('g:')),x=>x[1]),D=debts(),owe=sum(D.filter(x=>x.d.dir==='owe'),x=>x.left),owed=sum(D.filter(x=>x.d.dir==='owed'),x=>x.left);
+  const notes=[inG&&`${money(inG)} is set aside for goals`,inP>0&&`${money(inP)} is in pockets`,owe&&`~we~ owe ${money(owe)} to others`,owed&&`others owe ~us~ ${money(owed)}`].filter(Boolean).join(', ').replace(/^~we~/,'~We~').replace(/^o/,'O'),sec=(k,h)=>`<section class="msec${v===k?' on':''}">${h}</section>`;
+  const bk=sec('bank',`<h2>What it is for: split banks</h2><div class="strips">${banks().map(b=>`<button class="strip" data-act="bank" data-id="${esc(b.id)}"><span>${esc(b.name)}</span>${M(B[b.id])}${prog(Math.abs(B[b.id]),max,B[b.id]<0)}${sh[b.id]?`<small class="err">${esc(money(sh[b.id]))} short. It should hold ${esc(money(should(b.id,B)))}</small>`:''}${floor(b.id)?`<small>${esc(money(floor(b.id)))} is locked</small>`:''}${envLine(b.id,B)}</button>`).join('')}</div>${banks().length>1&&banks().some(b=>B[b.id]>0)?'<button data-act="shift" style="margin-top:10px;width:100%">Move money between split banks</button>':''}${ledger().length?'':startNote()}${L.length?`<h2>To put back in ~our~ banks</h2><div class="strips">${L.map(loanRow).join('')}</div>`:''}`);
+  const pl=sec('place',ledger().length?wherePanel():`<h2>Where the money is</h2><p class="dim">Each account, wallet and cash place shows here once ~we~ have recorded money.</p>`),pk=K.length?sec('pocket',`<h2>Pockets</h2><div class="strips">${K.map(pocketRow).join('')}</div><button data-act="sect" data-v="pockets" style="margin-top:10px;width:100%">Add a pocket or change one</button>`):'';
+  return`<h1 class="t">Money</h1>${notes?`<p class="dim">${esc(notes)}.</p>`:''}<div class="seg msegs">${[['bank','What it is for'],['place','Where it is'],...(K.length?[['pocket','Pockets']]:[])].map(([k,n])=>`<button data-act="mv" data-v="${k}" aria-pressed="${v===k}">${n}</button>`).join('')}</div>${two(bk,pl+pk)}`}
+/* ---------- more: on a phone, the way to the pages that the bar has no room for ---------- */
+const moreV=()=>`<h1 class="t">More</h1><div class="strips">${[['tab','list','list','Entries','Search, change or share what was recorded'],['tab','year','year','Year','How it went, spending and the budget'],['tab','set','set','Settings','Banks, places, people, this phone'],['sect','help','help','Help and questions','How things work']].map(([a,v,k,n,d])=>`<button class="strip menu ico" data-act="${a}" data-v="${v}">${icon(k)}<span>${n}</span>${CHEV}<small>${d}</small></button>`).join('')}</div>`;
 /* Two parts that stand under each other on a phone and side by side on a wide screen. */
 const two=(l,r)=>`<div class="two"><div>${l}</div>${r?`<div>${r}</div>`:''}</div>`;
 /* ---------- tips: guide.js writes them, this shows one at a time ---------- */
@@ -258,7 +279,7 @@ const HID='family-tips',NOTIPS='family-tips-off';
 const tipsHid=()=>{try{const o=JSON.parse(localStorage[HID]||'{}'),t=today();return Object.fromEntries(Object.entries(o).filter(x=>x[1]>t))}catch{return{}}};
 const guideKit=()=>({S,today,addDays,step,days,nice,money,sum,group,balances,bank,banks,mainBank,split,plansOf,pledgeList,debts,goalPace,goalGot,all,isExp,cat,catTop,places,needIn,comingIn,everyday,
   ...(typeof payCost==='function'&&{payCost,PAY,payName})});
-/* A tip must never stop Home from opening. */
+/* A tip must never stop a page from opening. */
 function tipList(){try{const h=tipsHid();return TRACE.tips(guideKit()).filter(t=>!h[t.key]).slice(0,8)}catch(e){console.error(e);return[]}}
 function tipCard(){
   if(localStorage[NOTIPS])return'';const l=tipList();if(!l.length)return'';const i=(S.ti||0)%l.length,t=l[i];
@@ -270,10 +291,10 @@ function going(){
   const k=S.per==='m'?today().slice(0,7):today().slice(0,4),O=all().filter(t=>t.kind==='out'&&t.date.startsWith(k)),T=sum(O),g=group(O,t=>String(t.bank).startsWith('g:')?'goals':t.bank),sp=split(100000,banks()),rows=banks().map(b=>({n:b.name,a:T?(g[b.id]||0)/T*100:0,p:sp[b.id]/1000}));
   if(g.goals)rows.push({n:'Goals bought',a:g.goals/T*100,p:null});const mx=Math.max(1,...rows.flatMap(r=>[r.a,r.p||0]));
   const c=Object.entries(group(O.filter(isExp),t=>catTop(t.cat)?.id||'other')).sort((a,b)=>b[1]-a[1]);
-  return`<h2>Where ~our~ money goes</h2><div class="panel"><div class="seg" style="margin-bottom:14px"><button data-act="per" data-v="m" aria-pressed="${S.per==='m'}">This month</button><button data-act="per" data-v="y" aria-pressed="${S.per==='y'}">This year</button></div>
+  return[`<h2>Where ~our~ money goes</h2><div class="panel"><div class="seg" style="margin-bottom:14px"><button data-act="per" data-v="m" aria-pressed="${S.per==='m'}">This month</button><button data-act="per" data-v="y" aria-pressed="${S.per==='y'}">This year</button></div>
   ${T?`<div class="key"><span><i></i>Really spent</span><span><i class="in"></i>~Our~ split</span></div>${rows.map(r=>`<div class="cmp"><span>${esc(r.n)}</span><small>${pct(r.a)} spent${r.p==null?'':', '+pct(r.p)+' in the split'}</small><span class="bar"><i style="width:${r.a/mx*100}%"></i></span>${r.p==null?'':`<span class="bar"><i class="in" style="width:${r.p/mx*100}%"></i></span>`}</div>`).join('')}
-  <small>Of the ${esc(money(T))} spent. Shares in the split are out of the full income. Money still in a bank is not counted as spent.</small>`:'<p class="dim" style="margin:0">Nothing spent yet in this time.</p>'}</div>
-  ${c.length?`<h3 style="margin:20px 0 10px">Inside expenses</h3><div class="strips">${c.slice(0,8).map(([id,v])=>`<button class="strip" data-act="catd" data-id="${esc(id)}" data-v="${k}"><span>${esc(cat(id)?.name||'Other')}</span><span class="num">${pct(v/T*100)}</span><small>${esc(money(v))} spent</small></button>`).join('')}</div>`:''}`}
+  <small>Of the ${esc(money(T))} spent. Shares in the split are out of the full income. Money still in a bank is not counted as spent.</small>`:'<p class="dim" style="margin:0">Nothing spent yet in this time.</p>'}</div>`,
+  c.length?`<h2>Inside expenses</h2><div class="strips">${c.slice(0,8).map(([id,v])=>`<button class="strip" data-act="catd" data-id="${esc(id)}" data-v="${k}"><span>${esc(cat(id)?.name||'Other')}</span><span class="num">${pct(v/T*100)}</span><small>${esc(money(v))} spent</small></button>`).join('')}</div>`:'']}
 const opts=(l,v)=>l.map(([k,n])=>`<option value="${esc(k)}" ${String(k)===String(v??'')?'selected':''}>${esc(n)}</option>`).join('');
 const peopleOpts=()=>S.people.map(p=>[p.id,p.name]);
 function filtered(){const f=S.f,q=f.q.toLowerCase();return all().filter(t=>(!q||[t.desc,t.place,t.note,catName(t),bank(t.bank)?.name].join(' ').toLowerCase().includes(q))&&(!f.who||t.who===f.who)&&(!f.bank||(t.split?t.split[f.bank]||t.bank===f.bank:t.bank===f.bank))&&(!f.cat||(t.kind==='out'&&(t.cat===f.cat||catTop(t.cat)?.id===f.cat)))&&(!f.m||t.date.startsWith(f.m))&&(!f.miss||needs(t))).sort((a,b)=>byDate(b,a))}
@@ -424,7 +445,7 @@ const bell=()=>{const n=unread();return`<button class="bell fit" data-act="news"
 const toAnswer=()=>S.asks.filter(a=>!a.ans&&!a.closed&&joined().some(p=>p.id===a.by)&&bank(a.bank)&&mayAnswer(a)),mineOpen=()=>S.asks.filter(a=>!a.ans&&!a.closed&&a.by===myId()&&bank(a.bank));
 function news(){
   const F=feed(),from=S.newFrom||'',row=x=>{const tag=x.go?'button':'div';return`<${tag} class="strip${x.at>from?' new':''}" ${x.go?`data-act="goto" data-v="${esc(x.go)}" ${x.talk?'data-t="1"':''}`:''}><span>${esc(x.text)}</span><span></span>${x.more?`<p>${esc(x.more)}</p>`:''}<small>${esc(ago(x.at))}</small></${tag}>`},N=F.filter(x=>x.at>from),O=F.filter(x=>x.at<=from).slice(0,S.nn||30);
-  return`<div class="back"><button data-act="tab" data-v="home">Back</button><h2>Notifications</h2></div>
+  return`<div class="back"><button data-act="tab" data-v="home">Back</button><h2>Notifications</h2></div>${tipCard()}
   ${openWants().map(w=>`<div class="panel stackf ask"><span><b>${esc(wantText(w))}.</b><br><small>${esc(ago(w.at))}</small></span><button class="pri" data-act="want" data-id="${esc(w.id)}">Answer</button></div>`).join('')}${toAnswer().map(askCard).join('')}${mineOpen().map(a=>`<div class="panel stackf" style="margin-bottom:12px"><span>Waiting for ${esc(names(askees(a))||'an answer')}: you asked ${esc(askMine(a))}.</span><button data-act="askend" data-id="${esc(a.id)}">Cancel this request</button></div>`).join('')}
   ${cloud.push.can&&S.pushOn===false&&!cloud.push.blocked()?'<div class="panel stackf" style="margin-bottom:12px"><span>Hear about these while the app is closed.</span><button data-act="pushon">Turn on phone notifications</button></div>':''}
   ${N.length?`<h2>New</h2><div class="strips">${N.map(row).join('')}</div>`:''}${O.length?`<h2>Earlier</h2><div class="strips">${O.map(row).join('')}</div>`:''}
@@ -436,7 +457,9 @@ function news(){
 const BUBBLE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12.5h5"/></svg>';
 const chatOn=()=>!!(ready()&&!S.set.setup&&many()&&me()),chatOpen=()=>$('chat').open;
 const chatNew=()=>{const m=me(),from=m?.chat||m?.joined||'';return m?S.chat.filter(c=>c.by!==m.id&&(c.came||c.at)>from):[]};
-function chatBtn(){const b=$('chatb'),on=chatOn(),n=on?chatNew().length:0;b.hidden=!on||chatOpen();if(!on&&chatOpen())$('chat').close();b.setAttribute('aria-label',`Chat${n?`, ${n} new`:''}`);b.innerHTML=BUBBLE+(n?`<b>${n>99?'99+':n}</b>`:'')}
+/* On Home the chat stands beside the bell. On the other pages it is the round button. */
+const chatFace=()=>{const n=chatNew().length;return BUBBLE+(n?`<b>${n>99?'99+':n}</b>`:'')};
+function chatBtn(){const b=$('chatb'),on=chatOn(),n=on?chatNew().length:0;b.hidden=!on||chatOpen();if(!on&&chatOpen())$('chat').close();b.setAttribute('aria-label',`Chat${n?`, ${n} new`:''}`);b.innerHTML=chatFace();if(S.tab==='home')b.hidden=true;const h=$('chath');if(h){h.innerHTML=b.innerHTML;h.setAttribute('aria-label',b.getAttribute('aria-label'))}}
 const chatEnd=()=>{const l=$('chl');return l.scrollHeight-l.scrollTop-l.clientHeight<40};
 const chatMsg=id=>[...$('chl').querySelectorAll('.cmt')].find(x=>x.dataset.m===id);
 /* What was read is kept as the time of the last message, so a phone with a wrong clock does not hide new ones. */
@@ -523,11 +546,6 @@ const dayName=d=>d===today()?'today':d===addDays(today(),1)?'tomorrow':d===addDa
 const dayId=(d,p)=>d+'_'+p,daySpent=(d,i)=>sum(S.tx.filter(t=>t.dp===d.id+':'+i.id));
 const dayRow=d=>{const s=sum(d.items,i=>daySpent(d,i));return`<button class="strip" data-act="dayv" data-id="${esc(d.id)}"><span>${many()?esc(d.by===myId()?'You':person(d.by))+', ':''}${esc(dayName(d.date))}</span>${M(sum(d.items))}<small>${esc(d.items.map(i=>i.what).join(', '))}${s?` · ${esc(money(s))} spent`:''}${saidN('day:'+d.id)}</small></button>`};
 const CHEV='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
-/* Stands right under the balance on Home, so planning a day never needs a scroll. */
-function dayStrip(){
-  const l=S.days.filter(d=>d.date===today()).sort((a,b)=>a.by===myId()?-1:b.by===myId()?1:0);
-  const text=l.map(d=>{const s=sum(d.items,i=>daySpent(d,i));return`${many()?(d.by===myId()?'You':person(d.by))+': ':''}${money(sum(d.items))} planned${s?`, ${money(s)} spent`:''}`}).join(' · ')||'Nothing planned for today yet';
-  return`<button class="strip menu dayb" data-act="pv" data-v="day"><span>Plan the day</span>${CHEV}<small>${esc(text)}</small></button>`}
 function dayV(){
   const t=today(),l=S.days.filter(d=>d.date>=t).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.by===myId()?-1:1),old=S.days.filter(d=>d.date<t).sort((a,b)=>a.date<b.date?1:-1),mine=l.some(d=>d.id===dayId(t,myId()));
   return`<h1 class="t">Plan the day</h1>${l.length?`<div class="strips">${l.map(dayRow).join('')}</div>`:`<p class="dim">List what you expect to spend today, then tap each line when you have paid it.${many()?` ${esc(names(others()))} can see it, like it and comment.`:''} No money moves until you record it.</p>`}
@@ -556,9 +574,13 @@ const PCATS=['food','home','baby','ride','eat'];
 
 /* ---------- year ---------- */
 const years=()=>[...new Set([...all().map(t=>t.date.slice(0,4)),today().slice(0,4)])].sort().reverse();
+function spendV(){
+  const d=today(),m=d.slice(0,7),w=new Date();w.setDate(w.getDate()-(w.getDay()+6)%7);const ws=iso(w),outs=all().filter(t=>t.kind==='out'),mo=outs.filter(t=>t.date.slice(0,7)===m),bud=S.bud[d.slice(0,4)],bt=bud?Object.values(bud.cats||{}).reduce((a,b)=>a+b,0):0,mm=sum(mo.filter(isExp));
+  const[a,b]=going();
+  return two(`<h2>Spending</h2><div class="panel"><div class="three"><div><small>Today</small>${M(sum(outs.filter(t=>t.date===d)))}</div><div><small>This week</small>${M(sum(outs.filter(t=>t.date>=ws&&t.date<=d)))}</div><div><small>${MON[+m.slice(5)-1]}</small>${M(sum(mo))}</div></div>${bt?`<div class="bar" style="margin-top:14px"><i class="${mm>bt?'r':''}" style="width:${Math.min(100,mm/bt*100)}%"></i></div><small>Expenses: ${esc(money(mm))} of the ${esc(money(bt))} budget this month</small>`:''}</div>${a}`,b)}
 function year(){
   S.y??=today().slice(0,4);
-  return`<div class="seg" style="margin:4px 0 18px"><button data-act="plan2" data-v="look" aria-pressed="${S.plan==='look'}">How it went</button><button data-act="plan2" data-v="budget" aria-pressed="${S.plan==='budget'}">Budget</button></div>`+(S.plan==='look'?look():budget())}
+  return`<div class="seg" style="margin:4px 0 18px"><button data-act="plan2" data-v="look" aria-pressed="${S.plan==='look'}">How it went</button><button data-act="plan2" data-v="spend" aria-pressed="${S.plan==='spend'}">Spending</button><button data-act="plan2" data-v="budget" aria-pressed="${S.plan==='budget'}">Budget</button></div>`+({look,spend:spendV,budget}[S.plan])()}
 function bars(o,nm,act,v){const e=Object.entries(o).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...e.map(x=>x[1]));return`<div class="strips">${e.map(([k,x])=>`<${act?'button':'div'} class="strip" ${act?`data-act="${act}" data-id="${esc(k)}" data-v="${esc(v||'')}"`:''}><span>${esc(nm(k))}</span>${M(x)}<span class="bar"><i style="width:${x/mx*100}%"></i></span></${act?'button':'div'}>`).join('')||'<div class="strip">Nothing recorded</div>'}</div>`}
 /* What was paid from each bank beside its share of the income of the same time. A chosen person shares the banks with everyone, so the share is always of the whole income.
    Income without a split, such as the old sheet, is split by the percentages of today. */
@@ -644,7 +666,7 @@ function qaList(){
 const qaBox=()=>`<input id="hq" type="search" placeholder="Ask a question or type a word" aria-label="Search for an answer" value="${esc(S.hq||'')}"><label id="hg_l" ${S.hq?'hidden':''}>Topic<select id="hg">${window.HELP?opts(HELP.TOPICS.map(h=>[h[0],h[1]]),S.hg):''}</select></label><div id="qa" class="panel">${qaList()}</div>`;
 const SETV={
   help:()=>{S.hg??='about';return qaBox()+`
-  <label class="ck"><input type="checkbox" id="htips" ${localStorage[NOTIPS]?'':'checked'}>Show tips on Home on this phone</label>`},
+  <label class="ck"><input type="checkbox" id="htips" ${localStorage[NOTIPS]?'':'checked'}>Show tips with the notifications on this phone</label>`},
   support:()=>{const c=FAMILY.support,I=cloud.owner?giftsIn():[],O=giftsOut();return`<div class="panel stackf"><p style="margin:0">Trac€ is free, and one person builds it. If it helped you find even one lost dollar, you can send something back. Any amount keeps it going, and nothing is locked if you don’t.</p>
     <div><small>${esc(c.ways.join(' or '))}</small><div class="big" style="font-size:36px">${esc(c.number)}</div></div><button data-act="copynum">Copy the number</button><p class="dim" style="margin:0">Send it in your ${esc(c.ways.join(' or '))} app, and check the name before you confirm. Trac€ can’t take the money for you and never asks for your PIN.</p>
     <button class="pri" data-act="give">I have sent something</button></div>
@@ -832,7 +854,7 @@ function resume(id){
     for(const[i,v]of d.v){pick(i,v);if(i==='x_acc'&&$('x_ty'))payFill('x',d.v.find(x=>x[0]==='x_ty')?.[1])}
     if($('x_chg'))$('x_chg').dataset.own=d.chg;if($('x_auto'))$('x_auto').dataset.f=val('x_from');if(S.own&&d.rc){S.own.rc=d.rc;thumbs()}refresh()}
   for(const[i,v]of d.cov||[])pick(i,v);S.did=d.id;note()}
-const draftCard=()=>drafts().map(d=>`<div class="due"><div class="row"><div><small>${d.f?.id?'A change you did not save':'Not finished yet'}</small><div><b>${esc(draftName(d))}</b></div></div><button class="fit" data-act="resume" data-id="${esc(d.id)}">Continue</button></div><button class="link" data-act="discard" data-id="${esc(d.id)}">Discard</button></div>`).join('');
+const draftCard=d=>`<div class="due"><div class="row"><div><small>${d.f?.id?'A change you did not save':'Not finished yet'}</small><div><b>${esc(draftName(d))}</b></div></div><button class="fit" data-act="resume" data-id="${esc(d.id)}">Continue</button></div><button class="link" data-act="discard" data-id="${esc(d.id)}">Discard</button></div>`;
 
 /* ---------- windows ---------- */
 const fi=(id,label,v,x='')=>`<label id="${id}_l">${label}<input id="${id}" value="${esc(v)}" autocomplete="off" ${x}></label>`,fs=(id,label,l,v)=>`<label id="${id}_l">${label}<select id="${id}">${opts(l,v)}</select></label>`;
@@ -998,6 +1020,7 @@ const WIN={
     <h3>Let it go</h3><small>${esc(L.name)} stops waiting for this money and starts fresh with the next income. The percentages stay the same.${L.inv?` Invoices for ${esc(L.name)} stay open until they are paid.`:''}</small>${fi('x_fg','Amount to let go',l.left/100,DEC)}${ERR}<button data-act="doforgo" data-id="${esc(id)}">Let it go</button>`)},
   fit(id){const l=bankLoans().find(l=>l.id===id);if(!l)return close();const F=fitPct(l);
     show('Change the percentages',`<p>${esc(bank(l.to).name)} took ${esc(money(l.left))} from ${esc(bank(l.lender).name)}. These percentages would match that. Change them if you like.</p>${Object.entries(F).map(([k,v])=>`${fi('x_p_'+k,`${bank(k).name}, now ${bank(k).pct}%`,v,DEC+` data-p="${esc(k)}"`)}`).join('')}<div id="x_sum"></div><small>New income follows these. The ${esc(money(l.left))} stays where it is and no longer shows as short.</small>${ERR}<button class="pri" data-act="dofit" data-id="${esc(id)}">Save the percentages</button>`)},
+  movepick(){show('What do you want to move?',`<button class="choice" data-act="shift"><span>Between split banks<br><small>Change what the money is for</small></span></button><button class="choice" data-act="xfer"><span>Between places<br><small>From an account, wallet or cash place to another</small></span></button>`)},
   shift(from){const B=balances(),l=banks().filter(b=>B[b.id]>0),f=l.find(b=>b.id===from)?.id||l[0]?.id;if(!f)return close();const o=banks();
     show('Move between split banks',`${fs('x_from','From',l.map(b=>[b.id,b.name+', has '+money(B[b.id])]),f)}${fs('x_to','To',o.map(b=>[b.id,b.name]),(o.find(b=>b.main&&b.id!==f)||o.find(b=>b.id!==f)).id)}${fi('x_amt','Amount','',DEC)}<div id="x_sum"></div><label class="ck"><input type="checkbox" id="x_auto">Pay it back from the next income</label>${fi('x_due','Put it back by (if you know)','','type="date"')}${remark()}<p id="x_held" class="note" hidden></p>${ERR}<button class="pri" id="x_go" data-act="doshift">Move it</button>`)},
   debtEd(dir,id,pre={}){const t=id&&all().find(t=>t.id===id),d=t?.debt||{},owe=dir==='owe';
@@ -1407,7 +1430,7 @@ const act={
   conv:e=>{const t=all().find(t=>t.id===e.id);form({...fromTx(t),kind:e.v})},
   del:(e,b)=>{if(!sure(b,'Tap again to delete for good'))return;const id=e.id||S.form.id,t=all().find(t=>t.id===id);go(b,async()=>{if(t.hist){await histWrite(id,()=>[]);await dropTalk('tx:'+id)}else await rmTx([...(t.kind==='debt'?all().filter(p=>p.kind==='pay'&&p.debtId===id).map(p=>p.id):[]),...repaidTx(id),id]);close();toast('Deleted')})},
   more:()=>{S.f.n+=120;$('rows').innerHTML=rows()},
-  per:e=>{S.per=e.v;render(true)},plan2:e=>{S.plan=e.v;S.dirty=false;render(true)},ym:e=>{S.ym=S.ym===e.v?'':e.v;render(true)},
+  per:e=>{S.per=e.v;render(true)},mv:e=>{S.mv=e.v;render(true)},movepick:()=>banks().length>1&&places().length>1?win('movepick'):act[places().length>1?'xfer':'shift']({}),plan2:e=>{S.plan=e.v;S.dirty=false;render(true)},ym:e=>{S.ym=S.ym===e.v?'':e.v;render(true)},
   need:()=>{S.pv='need';S.tab='plans';scrollTo(0,0);render(true)},nd:e=>{S.nd=e.v;render(true)},
   pv:e=>{S.pv=e.v;S.tab='plans';scrollTo(0,0);render(true)},pcal:()=>{S.pv='cal';S.ct='pledge';scrollTo(0,0);render(true)},
   cm:e=>{const[y,m]=S.cm.split('-').map(Number),d=new Date(y,m-1+ +e.v,1);S.cm=iso(d).slice(0,7);S.cd='';render(true)},day:e=>{S.cd=S.cd===e.v?'':e.v;render(true)},

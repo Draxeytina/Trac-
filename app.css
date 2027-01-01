@@ -36,7 +36,7 @@ label.ck{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--in
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.three .num{font-size:clamp(18px,5.6vw,26px);display:block}
 .due{background:var(--gold);color:var(--navy);border-radius:10px;padding:16px;margin:16px 0}.due small{color:inherit}.due .num{font-size:28px}
 .due button{background:var(--navy);color:#fff;border:0;font-weight:600}.due .link{background:none;color:inherit;font-weight:400}
-nav{position:fixed;inset:auto 0 0 0;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:6px max(8px,calc(50vw - 380px)) calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
+nav{position:fixed;inset:auto 0 0 0;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:6px max(8px,calc(50vw - 380px)) calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
 nav button{border:0;background:none;padding:4px 0;font-size:12px;color:var(--dim);min-height:52px;display:grid;justify-items:center;gap:2px}
 nav button[aria-current=page]{color:var(--ink);font-weight:600}
 nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -84,24 +84,44 @@ nav button{position:relative}.dot{position:absolute;top:4px;left:calc(50% + 9px)
 .strip.new{box-shadow:inset 4px 0 var(--red)}.strip p{grid-column:1/-1;margin:0;white-space:pre-line}.strip>span:first-child{overflow-wrap:anywhere}
 .talk{border-top:1px solid var(--line);padding-top:14px}.cmt{background:var(--bg);border-radius:4px 10px 10px 10px;padding:8px 12px;margin-right:32px}.cmt.mine{margin:0 0 0 32px;border-radius:10px 4px 10px 10px}.cmt p{margin:0;overflow-wrap:anywhere}.cmt .link{min-height:32px;padding:2px 0;font-size:14px}
 .talk [aria-pressed=true]{font-weight:600;border-color:var(--ink)}.note .link{padding:2px 0;min-height:32px}.ask{margin-bottom:12px;border:2px solid var(--ink)}
-.hero{background:var(--navy) url(icons/trail.svg) right 16px top 56px/84px no-repeat;min-height:156px;container-type:inline-size;color:#fff;border:1px solid light-dark(#00033e,#30367c);border-radius:14px;padding:12px 16px 20px;--red:#ff8a7d}.hero .dim{color:#c3c7ee;padding-right:96px}.hero .big{padding:0 56px 4px 0;font-size:clamp(42px,16.8cqw,76px)}.hero .bell b{color:#00033e}
+.hero{background:var(--navy) url(icons/trail.svg) right 16px top 56px/84px no-repeat;min-height:156px;container-type:inline-size;color:#fff;border:1px solid light-dark(#00033e,#30367c);border-radius:14px;padding:12px 16px 14px;--red:#ff8a7d}.hero .dim{color:#c3c7ee;padding-right:96px}.hero .big{padding:0 56px 4px 0;font-size:clamp(42px,16.8cqw,76px)}.hero .bell b{color:#00033e}
 /* The trail ends under the bell. The amount stays left of the arrow, so a long one is set smaller. */
 .hero.long .big{font-size:clamp(24px,10.2cqw,54px)}
-.dayb{border-radius:10px;margin:12px 0 16px}.dayb span{font-weight:600}
+/* Home: one screen on a phone, so the lists are cut short there and longer on a wider screen. */
+/* The trail is a little smaller here, so that its tail ends above the line under the amount. */
+.hero:has(.top){background-size:64px;background-position:right 20px top 54px}.hero .top{display:flex;align-items:center;gap:8px;font:600 20px "Inter Tight",Inter,sans-serif}.hero .top i{flex:1}.hero p{margin:0}.hero p.dim{font-size:14px;margin-top:8px;padding-right:0}
+.short{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.short button{border:0;background:none;padding:0;display:grid;justify-items:center;align-content:start;gap:6px;font-size:13px;line-height:1.25}.short span{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;background:var(--panel)}.short button:first-child span{background:var(--gold);color:var(--navy)}
+.short svg,.ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button.needs{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;width:100%;text-align:left;border:0;margin:0;padding:10px 16px}.needs b{font-weight:600}.needs small{grid-area:2/1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.needs svg{grid-area:1/2/3/3;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sec{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0 2px}.last .strip{padding-block:9px}.sec h2{margin:0;font-size:19px}
+.banks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.banks button{border:0;border-radius:12px;padding:10px 12px;text-align:left;display:grid;align-content:start;gap:2px;container-type:inline-size}.banks small:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.banks .num{font-size:clamp(12px,calc(165cqw/var(--n)),21px)}.banks .err{font-size:12px}
+.ico{grid-template-columns:24px minmax(0,1fr) auto}.ico small{grid-column:2/-1}
+.hero .bell+.bell{margin-left:-4px}nav .w{display:none}nav .m svg{stroke-width:3.5}.msegs{margin:4px 0 14px}.msec:not(.on){display:none}@media(max-width:999px){.msec>h2:first-child{display:none}}
+@media(max-width:699px){.banks button:nth-child(n+4),.last .strip:nth-child(n+4){display:none}}
+@media(min-width:700px){.banks{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .choice{display:flex;justify-content:space-between;text-align:left}.choice[aria-pressed=true]{border:2px solid var(--ink);font-weight:600}.choice[aria-pressed=true]::after{content:"✓"}
 .two>*+*:empty{display:none}.nb{display:none}
 @media(max-width:999px){.setw.on .smenu,.setw:not(.on) .spage{display:none}}
 @media(hover:hover){button:not(:disabled):hover{border-color:var(--soft)}.strip:hover,.cal button:hover,.chart button:hover{box-shadow:inset 0 0 0 2px var(--soft)}}
+/* ---------- a tablet: the bar stands on the left, with room for every page ---------- */
+@media(min-width:700px) and (max-width:999px) and (min-height:600px){
+body:has(#nav:not([hidden])){padding-left:92px}body:has(#nav:not([hidden])) main{padding:20px 20px 96px}
+nav{inset:0 auto 0 0;width:92px;background:var(--navy);color:#fff;border:0;border-right:1px solid light-dark(#00033e,#30367c);display:flex;flex-direction:column;gap:4px;padding:16px 8px;overflow-y:auto}
+nav button,nav .w{display:grid;align-content:center;min-height:60px;font-size:13px;color:#c3c7ee;border-radius:12px;flex:none}nav button[aria-current=page]{background:#1f2670;color:#fff}
+nav .add{order:-1;margin-bottom:10px}.nb{order:-2;display:grid;justify-items:center;font:600 18px "Inter Tight",Inter,sans-serif;margin-bottom:10px}nav .m,.hero .top img,.hero .top b{display:none}.hero .top::before{content:"";flex:none}
+#toast{left:108px}#chatb{bottom:24px;right:20px}#upd{left:108px;bottom:24px}.back{margin-top:-20px;padding-top:16px}
+}
 /* ---------- wide screens: the bar becomes a menu on the left, and long pages become two columns ---------- */
 @media(min-width:1000px){
 body:has(#nav:not([hidden])){padding-left:216px}
 body:has(#nav:not([hidden])) main{max-width:1144px;padding:28px 32px 48px}
 main:not(:has(.two,.setw))>*{max-width:760px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;align-items:start}.two>:only-child{grid-column:1/-1;max-width:760px}
-.two+.two{margin-top:12px}.two>div>:first-child{margin-top:0}
+.two+.two{margin-top:12px}.msec+.msec h2:first-child{margin-top:28px}.two>div>.sec:first-child{min-height:44px}.two>div>:first-child{margin-top:0}
 nav{inset:0 auto 0 0;width:216px;background:var(--navy);color:#fff;border:0;border-right:1px solid light-dark(#00033e,#30367c);display:flex;flex-direction:column;gap:4px;padding:20px 12px;overflow-y:auto}
 .nb{display:flex;align-items:center;gap:10px;margin:0 0 16px 4px;font:600 24px "Inter Tight",Inter,sans-serif}
-nav button{display:flex;align-items:center;gap:14px;padding:10px 14px;min-height:48px;font-size:16px;color:#c3c7ee;border-radius:10px}
+nav .m,.hero .top img,.hero .top b,.msegs{display:none}.msec:not(.on){display:block}
+nav button,nav .w{display:flex;align-items:center;gap:14px;padding:10px 14px;min-height:48px;font-size:16px;color:#c3c7ee;border-radius:10px}
 nav button:not(.add):hover{background:#141a5c;color:#fff}nav button[aria-current=page]{background:#1f2670;color:#fff}
 nav .add{order:-1;margin-bottom:12px;justify-content:center}.nb{order:-2}
 .dot{position:static;margin-left:auto}
