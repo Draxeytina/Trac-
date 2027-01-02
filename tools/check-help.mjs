@@ -11,7 +11,7 @@ for (const [, , L] of TOPICS) for (const x of L) {
   if (seen.has(x)) continue; seen.add(x);
   if (!x.a && !x.s) bad.push(`${x.q}: no answer`);
   for (const [, w] of [x.q, x.a, ...(x.s || []), x.n].join(' ').matchAll(/“([^”]+)”/g)) if (!NOT_OURS.includes(w) && !app.includes(plain(w).replace(/[.,]$/, ''))) bad.push(`${x.q}: the app has no “${w}”`);
-  if (x.go) { const [k, v] = x.go.split(':'), has = { home: () => 1, list: () => 1, year: () => /^(look|budget)$/.test(v), set: () => js.includes(`  ['${v}','`) || js.includes(`[['${v}','`), plans: () => v === 'need' || js.includes(`['${v}','`), act: () => new RegExp(`[ ,{]${v}:`).test(js.slice(js.indexOf('const act={'))) }[k]; if (!has?.()) bad.push(`${x.q}: “Take me there” leads nowhere (${x.go})`) }
+  if (x.go) { const [k, v] = x.go.split(':'), has = { home: () => 1, money: () => 1, todo: () => 1, list: () => 1, year: () => /^(look|spend|budget)$/.test(v), set: () => js.includes(`  ['${v}','`) || js.includes(`[['${v}','`), plans: () => v === 'need' || js.includes(`['${v}','`), act: () => new RegExp(`[ ,{]${v}:`).test(js.slice(js.indexOf('const act={'))) }[k]; if (!has?.()) bad.push(`${x.q}: “Take me there” leads nowhere (${x.go})`) }
 }
 // The answers for someone with a pocket name the buttons of their own page.
 const pocket = read('pocket.js'), answers = pocket.slice(pocket.indexOf('const HELP = ['), pocket.indexOf('function answers()')), pages = pocket.replace(answers, '');

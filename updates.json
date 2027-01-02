@@ -1,4 +1,6 @@
 [
+  { "date": "2027-01-01", "new": ["A simpler Home: your balance, four buttons, one yellow row for what needs you, and the latest entries.", "New page Money: what your money is for, where it is, and pockets.", "On a phone, Entries, Year and Settings are now under More. Spending is under Year, and the tips are behind the bell."] },
+  { "date": "2027-01-01", "new": ["Record income and spending without a connection, receipt photos included. They wait on your phone and go by themselves when it is back online and the app is open."] },
   { "date": "2026-12-30", "new": ["A bank that is short, such as Seeds, can borrow from Expenses, and the next income pays it back by itself.", "Envelopes: tap a split bank to put cash aside for it, and see what is in the envelope against what should be there.", "Bind a bank to one or more people under Settings, Split banks and percentages. Anyone else sends a request to move or spend its money.", "Add a remark when you move money."] },
   { "date": "2026-12-30", "new": ["Year now shows how much of its share each bank has paid out, such as 80% when 400 of 500 is spent.", "Year has a graph of what you earn each month, with the monthly average across it."] },
   { "date": "2026-12-30", "new": ["React to chat messages with an emoji. Tap the small smiley under a message and choose one of eight."] },

@@ -34,6 +34,7 @@ The person who owns the Supabase project can open the whole database from the Su
 
 - Tips are in `guide.js`. The instructions on the help page, and their search, are in `help.js`. When a button or a step in the app changes, change its instructions too, then run `node tools/check-help.mjs`. It lists every button name in the instructions that the app no longer has. The number on the page “Support Trac€” is in `config.js`. Take that line out to hide the page.
 - When `supabase/setup.sql` changes, run all of it again in the SQL editor, before deploying the function that needs it. It keeps every record.
+- Without a connection, entries, plans, comments, chat, day plans and new requests wait on the phone (“what is saved without a connection” in `cloud.js`), with their photos and notifications. Anything that first reads the newest record, such as settings, is refused instead. A new kind of record waits only when it is added to `SENDS` there.
 - The page for someone with a pocket, and its help, are in `pocket.js`.
 - After changing `supabase/functions/family`, deploy it again. Pushing to GitHub does not do that.
 - GitHub Pages normally publishes a merge within a minute or two. If phones don't get the new version, look at the run “pages build and deployment” under Actions. When GitHub has left it waiting, the next merge starts a new run, which publishes everything on the main branch.
